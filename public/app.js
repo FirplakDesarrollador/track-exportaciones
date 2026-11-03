@@ -347,7 +347,7 @@ async function loadOperations() {
                 responsable:responsables!responsable_id(id, nombre),
                 naviera:navieras(id, nombre),
                 agente:agentes_carga(id, nombre),
-                pedidos:pedidos_sap(id, numero_ov, valor, facturas(id, numero_factura, valor_usd, fecha_factura))
+                pedidos:pedidos_sap(id, numero_ov, valor, facturas(id, numero_factura, valor_usd, fecha_factura, estado))
             `)
             .order('created_at', { ascending: false });
 
@@ -367,12 +367,21 @@ async function loadOperations() {
 // ----------------------------------------------------------------------------
 // REGLAS FIRPLAK: FACTURACIÓN Y CONVERSIÓN DE PORCENTAJES
 // ----------------------------------------------------------------------------
+// Una factura anulada por nota crédito no existe para el proceso logístico.
+function esFacturaVigente(f) {
+    return !!f && f.estado !== 'anulada_nc';
+}
+
+function facturasVigentes(p) {
+    return ((p && p.facturas) || []).filter(esFacturaVigente);
+}
+
 function calcularEstadoFacturacion(op) {
     const pedidos = op.pedidos || [];
     if (!pedidos || pedidos.length === 0) {
         return 'PENDIENTE';
     }
-    const ovsConFactura = pedidos.filter(p => p.facturas && p.facturas.length > 0).length;
+    const ovsConFactura = pedidos.filter(p => facturasVigentes(p).length > 0).length;
     if (ovsConFactura === 0) {
         return 'PENDIENTE';
     }
@@ -1061,6 +1070,8 @@ function renderOvSection(pedidos) {
 
     pedidos.forEach(p => {
         const facturas = p.facturas || [];
+        const nVigentes = facturas.filter(esFacturaVigente).length;
+        const nAnuladas = facturas.length - nVigentes;
         const numOv = p.numero_ov || p.numero_pedido_sap || 'Sin número';
         const card = document.createElement('div');
         card.className = "border border-slate-200 rounded-xl p-3.5 bg-slate-50/60 hover:bg-white transition space-y-2.5 shadow-sm";
@@ -1083,21 +1094,26 @@ function renderOvSection(pedidos) {
             <div class="pt-2 border-t border-slate-200/60 space-y-1.5">
                 <div class="flex items-center justify-between text-[11px] text-slate-500">
                     <span class="font-semibold flex items-center gap-1">
-                        <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-emerald-600"></i> Facturas emitidas (${facturas.length}):
+                        <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-emerald-600"></i> Facturas emitidas (${nVigentes})${nAnuladas > 0 ? ` · ${nAnuladas} anulada${nAnuladas > 1 ? 's' : ''}` : ''}:
                     </span>
                 </div>
 
                 ${facturas.length > 0 ? `
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
-                        ${facturas.map(f => `
-                            <div class="flex items-center justify-between px-2.5 py-1.5 bg-white border border-slate-200/80 rounded-lg text-xs shadow-xs">
+                        ${facturas.map(f => {
+                            const anulada = !esFacturaVigente(f);
+                            const tachado = anulada ? ' style="text-decoration: line-through;"' : '';
+                            return `
+                            <div class="flex items-center justify-between px-2.5 py-1.5 ${anulada ? 'bg-slate-100 opacity-60' : 'bg-white'} border border-slate-200/80 rounded-lg text-xs shadow-xs"${anulada ? ' title="Anulada por nota crédito: no cuenta para el proceso logístico"' : ''}>
                                 <div>
-                                    <span class="font-mono font-bold text-slate-800">${f.numero_factura}</span>
-                                    ${f.valor_usd != null ? `<span class="ml-1 text-[11px] font-semibold text-emerald-700">$${parseFloat(f.valor_usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</span>` : ''}
+                                    <span class="font-mono font-bold ${anulada ? 'text-slate-400' : 'text-slate-800'}"${tachado}>${f.numero_factura}</span>
+                                    ${f.valor_usd != null ? `<span class="ml-1 text-[11px] font-semibold ${anulada ? 'text-slate-400' : 'text-emerald-700'}"${tachado}>$${parseFloat(f.valor_usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</span>` : ''}
+                                    ${anulada ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Anulada (NC)</span>` : ''}
                                 </div>
-                                <span class="text-[10px] text-slate-500 font-medium">${f.fecha_factura}</span>
+                                <span class="text-[10px] text-slate-500 font-medium"${tachado}>${f.fecha_factura}</span>
                             </div>
-                        `).join('')}
+                        `;
+                        }).join('')}
                     </div>
                 ` : `
                     <div class="text-[11px] text-slate-400 italic py-0.5">Sin facturas registradas para esta OV.</div>

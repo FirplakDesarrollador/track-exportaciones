@@ -50,3 +50,6 @@ body {
         transform: translateY(0);
     }
 }
+
+/* Legibilidad (fase C): placeholders con contraste AA (#64748b sobre blanco = 4,8:1) */
+input::placeholder, textarea::placeholder { color: #64748b; opacity: 1; }

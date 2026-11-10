@@ -214,11 +214,33 @@ function sumarDiasHabiles(fecha, n) {
     return d;
 }
 
-const fmtFechaCorta = v => {
-    if (!v) return '';
-    const d = new Date(String(v).length <= 10 ? v + 'T12:00:00' : v);
-    return isNaN(d) ? String(v) : d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+// Formato único de fechas: dd/mm/aaaa (y dd/mm/aaaa hh:mm cuando importa la hora).
+const _pad2 = n => String(n).padStart(2, '0');
+const _aFecha = v => {
+    if (v instanceof Date) return v;
+    const s = String(v);
+    // 'aaaa-mm-dd' sin hora: mediodía local para que no cambie de día por zona horaria
+    return new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? s + 'T12:00:00' : s);
 };
+function fmtFecha(v, vacio = '') {
+    if (!v) return vacio;
+    const d = _aFecha(v);
+    return isNaN(d) ? String(v) : `${_pad2(d.getDate())}/${_pad2(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+function fmtFechaHora(v, vacio = '') {
+    if (!v) return vacio;
+    const d = _aFecha(v);
+    return isNaN(d) ? String(v) : `${fmtFecha(d)} ${_pad2(d.getHours())}:${_pad2(d.getMinutes())}`;
+}
+const fmtFechaCorta = v => fmtFecha(v);
+// Números con coma decimal (47,5).
+const fmtNum = (v, dec = 1) => Number(v).toLocaleString('es-CO', { maximumFractionDigits: dec });
+// Formato único de moneda: USD 64.935,33 (separador de miles con punto, decimales con coma).
+function fmtUSD(v, decimales = 2) {
+    const n = Number(v);
+    if (v === null || v === undefined || v === '' || isNaN(n)) return '';
+    return 'USD ' + n.toLocaleString('es-CO', { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+}
 
 // Cada hito devuelve { estado, texto, detalle }.
 // estado: 'cumplido' | 'pendiente' | 'atrasado' | 'no_aplica' | 'sin_dato' | 'sin_activar'
@@ -266,7 +288,7 @@ function evaluarHitos(op) {
     const vigentes = pedidos.flatMap(p => facturasVigentes(p));
     const saldo = vigentes.reduce((a, f) => a + (parseFloat(f.saldo_usd) || 0), 0);
     const conSaldo = vigentes.some(f => f.saldo_usd != null);
-    const cartera = conSaldo ? (saldo > 0.5 ? `Saldo por cobrar USD ${saldo.toLocaleString('es-CO', { maximumFractionDigits: 0 })}` : 'Sin saldo en cartera') : '';
+    const cartera = conSaldo ? (saldo > 0.5 ? `Saldo por cobrar ${fmtUSD(saldo)}` : 'Sin saldo en cartera') : '';
     if (pedidos.length === 0) res.factura = { estado: 'sin_dato', texto: 'Factura', detalle: 'Aún sin OV.' };
     else if (estFact === 'FACTURADA') res.factura = { estado: 'cumplido', texto: 'Factura', detalle: `${vigentes.length} factura${vigentes.length === 1 ? '' : 's'} vigente${vigentes.length === 1 ? '' : 's'}.${cartera ? ' ' + cartera + '.' : ''}`, saldo: conSaldo ? saldo : null };
     else {
@@ -283,7 +305,7 @@ const HITO_ESTILOS = {
     atrasado:    { cls: 'bg-amber-50 text-amber-800 border-amber-300', icon: 'clock' },
     no_aplica:   { cls: 'bg-slate-50 text-slate-500 border-slate-200', icon: 'minus' },
     sin_dato:    { cls: 'bg-slate-50 text-slate-500 border-slate-200', icon: 'help-circle' },
-    sin_activar: { cls: 'bg-slate-50 text-slate-400 border-slate-200 border-dashed', icon: 'lock' }
+    sin_activar: { cls: 'bg-slate-50 text-slate-500 border-slate-200 border-dashed', icon: 'lock' }
 };
 const HITO_ESTADO_TXT = { cumplido: 'Cumplido', pendiente: 'Pendiente', atrasado: 'Atrasado', no_aplica: 'No aplica', sin_dato: 'Sin registro', sin_activar: 'Sin activar' };
 
@@ -291,7 +313,7 @@ const HITO_CORTO = { Estibas: 'Est.', Booking: 'Book.', Factura: 'Fact.' };
 function chipHito(h, corto) {
     const st = HITO_ESTILOS[h.estado] || HITO_ESTILOS.sin_dato;
     const label = corto ? (HITO_CORTO[h.texto] || h.texto) : h.texto;
-    return `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap ${st.cls}" title="${escapeHtml(h.texto + ': ' + HITO_ESTADO_TXT[h.estado] + (h.tarde ? ' (tarde)' : '') + '. ' + (h.detalle || ''))}">
+    return `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-xs font-semibold whitespace-nowrap ${st.cls}" title="${escapeHtml(h.texto + ': ' + HITO_ESTADO_TXT[h.estado] + (h.tarde ? ' (tarde)' : '') + '. ' + (h.detalle || ''))}">
         <i data-lucide="${st.icon}" class="w-3 h-3"></i>${escapeHtml(label)}${h.tarde ? '*' : ''}</span>`;
 }
 
@@ -319,13 +341,13 @@ function renderHitosParalelos(op) {
             <div class="${c.span} border rounded-xl px-3 py-2 flex items-center justify-between gap-3 ${st.cls}">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 text-xs font-bold"><i data-lucide="${st.icon}" class="w-3.5 h-3.5"></i>${escapeHtml(c.titulo)} · ${HITO_ESTADO_TXT[x.estado]}${x.tarde ? ' (tarde)' : ''}</div>
-                    <div class="text-[11px] mt-0.5">${escapeHtml(x.detalle || '')}</div>
+                    <div class="text-xs mt-0.5">${escapeHtml(x.detalle || '')}</div>
                 </div>
-                ${c.accion ? `<button type="button" onclick="openHitoModal('${c.accion}')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-[11px] font-semibold">Registrar</button>` : ''}
+                ${c.accion ? `<button type="button" onclick="openHitoModal('${c.accion}')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold">Registrar</button>` : ''}
             </div>
-            <div class="hidden lg:flex lg:col-span-3 items-center text-[11px] text-slate-500">${escapeHtml(c.ventana)}. ${escapeHtml(c.regla)}</div>
+            <div class="hidden lg:flex lg:col-span-3 items-center text-xs text-slate-500">${escapeHtml(c.ventana)}. ${escapeHtml(c.regla)}</div>
         </div>`;
-    }).join('') + (conColumnas ? '' : `<p class="text-[11px] text-slate-500">Estibas y booking se activan cuando se aplique la migración de hitos en Supabase. La factura ya usa los datos actuales.</p>`);
+    }).join('') + (conColumnas ? '' : `<p class="text-xs text-slate-500">Estibas y booking se activan cuando se aplique la migración de hitos en Supabase. La factura ya usa los datos actuales.</p>`);
     if (window.lucide) lucide.createIcons();
 }
 
@@ -700,7 +722,7 @@ function renderOperationsTable() {
     if (filtered.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="9" class="text-center py-12 text-slate-400">
+                <td colspan="9" class="text-center py-12 text-slate-500">
                     <div class="flex flex-col items-center justify-center gap-2">
                         <i data-lucide="inbox" class="w-10 h-10 text-slate-300"></i>
                         <p class="text-base font-medium text-slate-600">No se encontraron operaciones</p>
@@ -734,7 +756,7 @@ function renderOperationsTable() {
             <td class="px-4 py-3.5 font-semibold text-slate-900">
                 <div class="flex items-center gap-1.5">
                     ${!op.tiene_fp ? '<span class="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-800 rounded font-medium">Sin FP</span>' : ''}
-                    <span>${escapeHtml(op.fp)}</span>
+                    <span class="whitespace-nowrap">${escapeHtml(op.fp)}</span>
                 </div>
             </td>
             <td class="px-4 py-3.5">
@@ -748,7 +770,7 @@ function renderOperationsTable() {
                 <span class="text-xs text-slate-500 ml-1">(${escapeHtml(op.incoterm)})</span>
             </td>
             <td class="px-4 py-3.5 text-sm text-slate-600 font-mono text-xs">
-                ${op.contenedor ? escapeHtml(op.contenedor) : '<span class="text-slate-400">Sin asignar</span>'}
+                ${op.contenedor ? escapeHtml(op.contenedor) : '<span class="text-slate-500">Sin asignar</span>'}
             </td>
             <td class="px-4 py-3.5">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${etapaCfg.bg} ${etapaCfg.text} border ${etapaCfg.border}">
@@ -764,13 +786,13 @@ function renderOperationsTable() {
                     ${badgeEstancamiento(estanc)}
                 </div>
             </td>
-            <td class="px-4 py-3.5 text-sm text-slate-700">
-                <div class="text-xs font-medium">${cantSap > 0 ? `${cantSap} pedidos` : '<span class="text-slate-400">0</span>'}</div>
-                ${totalSap > 0 ? `<div class="text-xs text-slate-500">$${totalSap.toLocaleString('es-CO', { minimumFractionDigits: 0 })} USD</div>` : ''}
+            <td class="px-3 py-3.5 text-sm text-slate-700">
+                <div class="text-xs font-medium whitespace-nowrap">${cantSap > 0 ? `${cantSap} OV` : '<span class="text-slate-500">0</span>'}</div>
+                ${totalSap > 0 ? `<div class="text-xs text-slate-500 whitespace-nowrap">${fmtUSD(totalSap)}</div>` : ''}
             </td>
-            <td class="px-4 py-3.5 text-right">
-                <button onclick="viewOperationDetail('${escapeJsAttr(op.id)}')" class="px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition inline-flex items-center gap-1">
-                    Ver Detalle <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            <td class="px-3 py-3.5 text-right">
+                <button onclick="viewOperationDetail('${escapeJsAttr(op.id)}')" class="px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition inline-flex items-center gap-1 whitespace-nowrap">
+                    Ver detalle <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                 </button>
             </td>
         `;
@@ -1122,7 +1144,7 @@ function renderOperationDetailView(op) {
     document.getElementById('detResponsable').textContent = op.responsable?.nombre || 'N/A';
     document.getElementById('detNaviera').textContent = op.naviera?.nombre || 'N/A';
     document.getElementById('detAgente').textContent = op.agente?.nombre || 'N/A';
-    document.getElementById('detFechaModulacion').textContent = op.fecha_modulacion || 'N/A';
+    document.getElementById('detFechaModulacion').textContent = fmtFecha(op.fecha_modulacion, 'Sin fecha');
 
     // Fila 2 Firplak: Estado Facturación y datos de despacho
     const estadoFact = calcularEstadoFacturacion(op);
@@ -1135,7 +1157,7 @@ function renderOperationDetailView(op) {
 
     // N° BL y Fecha BL (el N° BL ya existe en documento_transporte)
     const blNum = op.documento_transporte || 'Sin N° BL';
-    const blFecha = op.fecha_bl ? ` (${op.fecha_bl})` : '';
+    const blFecha = op.fecha_bl ? ` (${fmtFecha(op.fecha_bl)})` : '';
     setDet('detBlInfo', `${blNum}${blFecha}`);
 
     // Motonave / Viaje
@@ -1236,10 +1258,10 @@ function renderTimelineStepper(op) {
                     }">
                         ${isCompleted ? '✓' : ord}
                     </span>
-                    <span class="text-[10px] font-semibold uppercase tracking-wider ${
+                    <span class="text-xs font-semibold uppercase tracking-wider ${
                         isCompleted ? 'text-emerald-700' :
                         isCurrent ? 'text-blue-700 font-bold' :
-                        isNext ? 'text-blue-600' : 'text-slate-400'
+                        isNext ? 'text-blue-600' : 'text-slate-500'
                     }">
                         ${isCompleted ? 'Completada' : isCurrent ? 'Actual' : isNext ? 'Siguiente' : 'Pendiente'}
                     </span>
@@ -1247,12 +1269,12 @@ function renderTimelineStepper(op) {
                 <h4 class="text-xs font-bold text-slate-800 leading-snug line-clamp-2">${escapeHtml(etapa.nombre)}</h4>
             </div>
 
-            <div class="mt-3 pt-2 border-t border-slate-200/60 text-[11px]">
+            <div class="mt-3 pt-2 border-t border-slate-200/60 text-xs">
                 ${regInfo ? `
-                    <div class="text-slate-700 font-medium">${escapeHtml(regInfo.fecha)}</div>
-                    <div class="text-[10px] text-slate-500 truncate">${ord === 2 ? 'Vía Orden de Venta (OV)' : `Por: ${escapeHtml(regInfo.responsable?.nombre || 'COMEX')}`}</div>
+                    <div class="text-slate-700 font-medium">${escapeHtml(fmtFecha(regInfo.fecha))}</div>
+                    <div class="text-xs text-slate-500 truncate">${ord === 2 ? 'Vía Orden de Venta (OV)' : `Por: ${escapeHtml(regInfo.responsable?.nombre || 'COMEX')}`}</div>
                     ${ord !== 2 ? `
-                        <button onclick="openCorrectStageModal(${ord}, '${etapa.nombre}', '${regInfo.fecha}', '${regInfo.id}')" class="mt-2 text-[10px] font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition flex items-center gap-1 w-full justify-center">
+                        <button onclick="openCorrectStageModal(${ord}, '${etapa.nombre}', '${regInfo.fecha}', '${regInfo.id}')" class="mt-2 text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition flex items-center gap-1 w-full justify-center">
                             <i data-lucide="edit-3" class="w-3 h-3"></i> Corregir fecha
                         </button>
                     ` : ''}
@@ -1265,7 +1287,7 @@ function renderTimelineStepper(op) {
                         Registrar
                     </button>
                 `) : `
-                    <span class="text-slate-400 italic">En espera</span>
+                    <span class="text-slate-500 italic">En espera</span>
                 `}
             </div>
         `;
@@ -1308,7 +1330,7 @@ function renderHistoryTable(historial) {
     tbody.innerHTML = '';
 
     if (historial.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400">Sin historial registrado.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-500">Sin historial registrado.</td></tr>`;
         return;
     }
 
@@ -1322,7 +1344,7 @@ function renderHistoryTable(historial) {
 
         tr.innerHTML = `
             <td class="px-4 py-2.5 font-medium text-slate-600">
-                ${new Date(h.created_at).toLocaleString('es-CO')}
+                ${escapeHtml(fmtFechaHora(h.created_at))}
             </td>
             <td class="px-4 py-2.5">
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold ${cfg.bg} ${cfg.text}">
@@ -1330,13 +1352,13 @@ function renderHistoryTable(historial) {
                 </span>
             </td>
             <td class="px-4 py-2.5 font-semibold text-slate-800">
-                ${escapeHtml(h.fecha)}
+                ${escapeHtml(fmtFecha(h.fecha))}
             </td>
             <td class="px-4 py-2.5 text-slate-700">
                 ${escapeHtml(h.responsable?.nombre || 'N/A')}
             </td>
             <td class="px-4 py-2.5 text-slate-600 max-w-xs truncate" title="${escapeHtml(h.observaciones || '')}">
-                ${h.observaciones ? escapeHtml(h.observaciones) : '<span class="text-slate-400 italic">Sin observaciones</span>'}
+                ${h.observaciones ? escapeHtml(h.observaciones) : '<span class="text-slate-500 italic">Sin observaciones</span>'}
             </td>
         `;
         tbody.appendChild(tr);
@@ -1350,7 +1372,7 @@ function renderOvSection(pedidos) {
 
     if (!pedidos || pedidos.length === 0) {
         container.innerHTML = `
-            <div class="text-center py-8 text-slate-400 border border-dashed border-slate-200 rounded-xl space-y-2">
+            <div class="text-center py-8 text-slate-500 border border-dashed border-slate-200 rounded-xl space-y-2">
                 <i data-lucide="file-question" class="w-7 h-7 mx-auto text-slate-300"></i>
                 <p class="text-xs">No hay Órdenes de Venta (OV) registradas.</p>
                 <button onclick="openAddOvModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
@@ -1375,7 +1397,7 @@ function renderOvSection(pedidos) {
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
                     <span class="font-mono font-black text-sm text-slate-900 tracking-tight">OV: ${escapeHtml(numOv)}</span>
-                    <span class="text-[11px] text-slate-500 font-medium">Ingreso SAP: <strong class="text-slate-700">${escapeHtml(p.fecha_ingreso_sap || '-')}</strong></span>
+                    <span class="text-xs text-slate-500 font-medium">Ingreso SAP: <strong class="text-slate-700">${escapeHtml(fmtFecha(p.fecha_ingreso_sap, '-'))}</strong></span>
                 </div>
                 <button onclick="openAddFacturaModal('${escapeJsAttr(p.id)}', '${escapeJsAttr(numOv)}')" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition flex items-center gap-1">
                     <i data-lucide="plus" class="w-3 h-3"></i> Factura
@@ -1386,9 +1408,9 @@ function renderOvSection(pedidos) {
 
             <!-- Facturas vinculadas a esta OV -->
             <div class="pt-2 border-t border-slate-200/60 space-y-1.5">
-                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <div class="flex items-center justify-between text-xs text-slate-500">
                     <span class="font-semibold flex items-center gap-1">
-                        <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-emerald-600"></i> Facturas emitidas (${nVigentes})${nAnuladas > 0 ? ` · ${nAnuladas} anulada${nAnuladas > 1 ? 's' : ''}` : ''}:
+                        <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-emerald-700"></i> Facturas emitidas (${nVigentes})${nAnuladas > 0 ? ` · ${nAnuladas} anulada${nAnuladas > 1 ? 's' : ''}` : ''}:
                     </span>
                 </div>
 
@@ -1400,17 +1422,17 @@ function renderOvSection(pedidos) {
                             return `
                             <div class="flex items-center justify-between px-2.5 py-1.5 ${anulada ? 'bg-slate-100 opacity-60' : 'bg-white'} border border-slate-200/80 rounded-lg text-xs shadow-xs"${anulada ? ' title="Anulada por nota crédito: no cuenta para el proceso logístico"' : ''}>
                                 <div>
-                                    <span class="font-mono font-bold ${anulada ? 'text-slate-400' : 'text-slate-800'}"${tachado}>${escapeHtml(f.numero_factura)}</span>
-                                    ${f.valor_usd != null ? `<span class="ml-1 text-[11px] font-semibold ${anulada ? 'text-slate-400' : 'text-emerald-700'}"${tachado}>$${parseFloat(f.valor_usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</span>` : ''}
-                                    ${anulada ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Anulada (NC)</span>` : ''}
+                                    <span class="font-mono font-bold ${anulada ? 'text-slate-500' : 'text-slate-800'}"${tachado}>${escapeHtml(f.numero_factura)}</span>
+                                    ${f.valor_usd != null ? `<span class="ml-1 text-xs font-semibold ${anulada ? 'text-slate-500' : 'text-emerald-700'}"${tachado}>${fmtUSD(f.valor_usd)}</span>` : ''}
+                                    ${anulada ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">Anulada (NC)</span>` : ''}
                                 </div>
-                                <span class="text-[10px] text-slate-500 font-medium"${tachado}>${escapeHtml(f.fecha_factura)}</span>
+                                <span class="text-xs text-slate-500 font-medium"${tachado}>${escapeHtml(fmtFecha(f.fecha_factura))}</span>
                             </div>
                         `;
                         }).join('')}
                     </div>
                 ` : `
-                    <div class="text-[11px] text-slate-400 italic py-0.5">Sin facturas registradas para esta OV.</div>
+                    <div class="text-xs text-slate-500 italic py-0.5">Sin facturas registradas para esta OV.</div>
                 `}
             </div>
         `;
@@ -1430,7 +1452,7 @@ function renderCotizacionCard(op) {
     if (!op.tiene_fp && cot) {
         card.classList.remove('hidden');
         document.getElementById('detCotMotivo').textContent = cot.motivo.toUpperCase();
-        document.getElementById('detCotFechaMac').textContent = cot.fecha_envio_mac;
+        document.getElementById('detCotFechaMac').textContent = fmtFecha(cot.fecha_envio_mac, '-');
         document.getElementById('detCotObservaciones').textContent = cot.observaciones || 'Sin observaciones adicionales';
         const linkEl = document.getElementById('detCotLink');
         if (linkEl) {
@@ -1778,7 +1800,7 @@ async function handleConfirmCorrectStage(e) {
             // El motivo queda registrado en las observaciones para trazabilidad
             const updatePayload = {
                 fecha: nuevaFecha,
-                observaciones: `[CORRECCIÓN ${new Date().toLocaleDateString('es-CO')}]: ${motivo}`
+                observaciones: `[CORRECCIÓN ${fmtFecha(new Date())}]: ${motivo}`
             };
             if (responsableId) updatePayload.responsable_id = responsableId;
 
@@ -1795,7 +1817,7 @@ async function handleConfirmCorrectStage(e) {
                 operacion_id: AppState.selectedOperationId,
                 etapa_id: etapaId,
                 fecha: nuevaFecha,
-                observaciones: `[CORRECCIÓN ${new Date().toLocaleDateString('es-CO')}]: ${motivo}`
+                observaciones: `[CORRECCIÓN ${fmtFecha(new Date())}]: ${motivo}`
             };
             if (responsableId) payload.responsable_id = responsableId;
 
@@ -2153,10 +2175,10 @@ function renderDashboardLeadTimes(metricas) {
             .sort((a, b) => a - b);
 
         const stats = calculateStats(values);
-        setElementText(t.idAvg, stats.avg !== null ? `${stats.avg} d` : '-');
-        setElementText(t.idMed, stats.median !== null ? `${stats.median} d` : '-');
-        setElementText(t.idP90, stats.p90 !== null ? `${stats.p90} d` : '-');
-        setElementText(t.idCount, `${values.length} ops`);
+        setElementText(t.idAvg, stats.avg !== null ? `${fmtNum(stats.avg)} d` : '-');
+        setElementText(t.idMed, stats.median !== null ? `${fmtNum(stats.median)} d` : '-');
+        setElementText(t.idP90, stats.p90 !== null ? `${fmtNum(stats.p90)} d` : '-');
+        setElementText(t.idCount, `${values.length} FP`);
     });
 }
 
@@ -2219,7 +2241,7 @@ function renderNavierasAndAgentesMetrics(metricas) {
     renderChart('chartNavieras', 'bar', {
         labels: navLabels.length > 0 ? navLabels : ['Sin datos'],
         datasets: [{
-            label: 'Tránsito Marítimo Promedio (días)',
+            label: 'Días promedio de tránsito',
             data: navAvgData.length > 0 ? navAvgData : [0],
             backgroundColor: 'rgba(59, 130, 246, 0.7)',
             borderColor: 'rgb(59, 130, 246)',
@@ -2243,7 +2265,7 @@ function renderNavierasAndAgentesMetrics(metricas) {
     renderChart('chartAgentes', 'bar', {
         labels: agLabels.length > 0 ? agLabels : ['Sin datos'],
         datasets: [{
-            label: 'Gestión Portuaria Promedio (días)',
+            label: 'Días promedio en puerto',
             data: agAvgData.length > 0 ? agAvgData : [0],
             backgroundColor: 'rgba(16, 185, 129, 0.7)',
             borderColor: 'rgb(16, 185, 129)',
@@ -2267,18 +2289,18 @@ function renderWorkloadSection(cargaResp, metricas) {
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <h4 class="font-bold text-slate-800 text-base">${escapeHtml(r.responsable_nombre)}</h4>
-                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${r.operaciones_activas > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${r.operaciones_activas > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">
                             ${r.operaciones_activas} activas
                         </span>
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 mt-3 pt-3 border-t border-slate-100">
                         <div>
-                            <span class="text-slate-400 block">Total histórico:</span>
-                            <span class="font-semibold text-slate-700">${r.operaciones_totales} ops</span>
+                            <span class="text-slate-500 block">Total histórico:</span>
+                            <span class="font-semibold text-slate-700">${r.operaciones_totales} FP</span>
                         </div>
                         <div>
-                            <span class="text-slate-400 block">Cerradas:</span>
-                            <span class="font-semibold text-emerald-600">${r.operaciones_cerradas} ops</span>
+                            <span class="text-slate-500 block">Cerradas:</span>
+                            <span class="font-semibold text-emerald-700">${r.operaciones_cerradas} FP</span>
                         </div>
                     </div>
                 </div>
@@ -2373,7 +2395,7 @@ function renderStagnantOperationsSection(metricas) {
 
     tbody.innerHTML = '';
     if (atrasadas.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-emerald-600 font-medium">✓ Ninguna FP activa supera el límite de su etapa.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-emerald-700 font-medium">✓ Ninguna FP activa supera el límite de su etapa.</td></tr>`;
     } else {
         atrasadas.forEach(x => tbody.appendChild(fila(x)));
     }
@@ -2405,10 +2427,10 @@ function renderHitosAtrasadosSection() {
     const aviso = document.getElementById('hitosAtrasadosAviso');
     if (aviso) aviso.classList.toggle('hidden', hitosColumnasDisponibles());
     tbody.innerHTML = filas.length === 0
-        ? `<tr><td colspan="5" class="text-center py-6 text-emerald-600 font-medium">✓ Ningún hito en paralelo atrasado.</td></tr>`
+        ? `<tr><td colspan="5" class="text-center py-6 text-emerald-700 font-medium">✓ Ningún hito en paralelo atrasado.</td></tr>`
         : filas.map(({ op, h }) => `
             <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
-                <td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(op.fp)}</td>
+                <td class="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">${escapeHtml(op.fp)}</td>
                 <td class="px-4 py-3 text-slate-700">${escapeHtml(op.cliente?.nombre || '')}</td>
                 <td class="px-4 py-3">${chipHito(h)}</td>
                 <td class="px-4 py-3 text-slate-600">${escapeHtml(h.detalle)}</td>
@@ -2436,7 +2458,7 @@ function renderInvoicedUnshippedSection(reporte) {
     if (!reporte || reporte.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="7" class="text-center py-6 text-slate-400">
+                <td colspan="7" class="text-center py-6 text-slate-500">
                     <i data-lucide="check-circle" class="w-5 h-5 mx-auto text-emerald-500 mb-1"></i>
                     No hay pedidos facturados pendientes de despacho a puerto.
                 </td>
@@ -2459,11 +2481,11 @@ function renderInvoicedUnshippedSection(reporte) {
         }
 
         tr.innerHTML = `
-            <td class="px-4 py-2.5 font-mono font-bold text-blue-600 hover:underline">${escapeHtml(r.fp)}</td>
+            <td class="px-4 py-2.5 font-mono font-bold text-blue-600 hover:underline whitespace-nowrap">${escapeHtml(r.fp)}</td>
             <td class="px-4 py-2.5 font-medium text-slate-800">${escapeHtml(r.cliente)}</td>
             <td class="px-4 py-2.5 font-mono font-semibold text-slate-700">OV: ${escapeHtml(r.numero_ov)}</td>
-            <td class="px-4 py-2.5 text-slate-500">${escapeHtml(r.fecha_ingreso_sap || '-')}</td>
-            <td class="px-4 py-2.5 text-slate-700 font-medium">${escapeHtml(r.fecha_primera_factura || '-')}</td>
+            <td class="px-4 py-2.5 text-slate-500">${escapeHtml(fmtFecha(r.fecha_ingreso_sap, '-'))}</td>
+            <td class="px-4 py-2.5 text-slate-700 font-medium">${escapeHtml(fmtFecha(r.fecha_primera_factura, '-'))}</td>
             <td class="px-4 py-2.5 text-center">
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     ${r.cantidad_facturas} fact.
@@ -2524,7 +2546,7 @@ function showToast(message, type = 'info') {
     const colors = {
         success: 'bg-emerald-600 text-white',
         error: 'bg-rose-600 text-white',
-        warning: 'bg-amber-600 text-white',
+        warning: 'bg-amber-700 text-white',
         info: 'bg-slate-900 text-white'
     };
 

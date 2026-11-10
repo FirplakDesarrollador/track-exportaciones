@@ -21,16 +21,16 @@
                 </div>
                 <div>
                     <span class="font-extrabold text-lg tracking-tight text-slate-900">COMEX<span class="text-blue-600">Track</span></span>
-                    <span class="ml-1 text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full uppercase tracking-wider">Exportaciones</span>
+                    <span class="ml-1 text-xs font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full uppercase tracking-wider">Exportaciones</span>
                 </div>
             </div>
             <label for="loginEmail" class="block text-xs font-semibold text-slate-600 mb-1">Correo</label>
             <input id="loginEmail" type="email" autocomplete="username" required placeholder="nombre@firplak.com" class="w-full px-3 py-2 mb-3 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
             <label for="loginPwd" class="block text-xs font-semibold text-slate-600 mb-1">Contraseña</label>
             <input id="loginPwd" type="password" autocomplete="current-password" required placeholder="Tu contraseña" class="w-full px-3 py-2 mb-3 text-sm border border-slate-200 rounded-xl bg-slate-50/50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
-            <p id="loginMsg" class="hidden text-xs font-semibold text-rose-600 mb-3"></p>
+            <p id="loginMsg" class="hidden text-xs font-semibold text-rose-700 mb-3"></p>
             <button type="submit" id="loginBtn" class="w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">Entrar</button>
-            <p class="text-[11px] text-slate-400 mt-4">Acceso solo para el equipo de Comercio Exterior de Firplak.</p>
+            <p class="text-xs text-slate-500 mt-4">Acceso solo para el equipo de Comercio Exterior de Firplak.</p>
         </form>
     </div>
 
@@ -47,7 +47,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-extrabold text-lg tracking-tight text-slate-900">COMEX<span class="text-blue-600">Track</span></span>
-                            <span class="text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full uppercase tracking-wider">v2.0</span>
+                            <span class="text-xs font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full uppercase tracking-wider">v2.0</span>
                         </div>
                         <p class="text-xs text-slate-500 hidden sm:block">Control y Trazabilidad Operacional de Exportaciones</p>
                     </div>
@@ -56,7 +56,7 @@
                 <!-- Resumen Rápido de KPIs Globales -->
                 <div class="hidden md:flex items-center gap-2 text-xs">
                     <div class="flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-700 rounded-lg font-medium">
-                        <span class="text-slate-400">Total:</span>
+                        <span class="text-slate-600">Total:</span>
                         <span id="statTotalOps" class="font-bold">0</span>
                     </div>
                     <div class="flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg font-semibold">
@@ -88,7 +88,7 @@
                     </div>
                     <div class="flex items-center gap-2 bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
                         <i data-lucide="user-check" class="w-4 h-4 text-blue-600"></i>
-                        <span class="text-slate-500 hidden sm:inline">Usuario:</span>
+                        <span class="text-slate-600 hidden sm:inline">Usuario:</span>
                         <select id="globalUserSelector" class="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer">
                             <option value="Catalina">Catalina</option>
                             <option value="Laura">Laura</option>
@@ -110,18 +110,18 @@
                 </button>
                 <button data-tab-target="detail" id="navDetailBtn" class="flex items-center gap-2 px-4 py-2 font-medium text-sm rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
                     <i data-lucide="git-commit" class="w-4 h-4"></i>
-                    <span>Detalle & Stepper</span>
+                    <span>Detalle de FP</span>
                 </button>
                 <button data-tab-target="dashboard" class="flex items-center gap-2 px-4 py-2 font-medium text-sm rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
                     <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-                    <span>Dashboard Logístico</span>
+                    <span>Indicadores</span>
                 </button>
             </div>
         </div>
     </header>
 
     <!-- BANNER DE AVISO: Esquema pendiente en Supabase -->
-    <div id="schemaMissingBanner" class="hidden bg-amber-500 text-white px-4 py-3 shadow-md">
+    <div id="schemaMissingBanner" class="hidden bg-amber-100 text-amber-900 border-b border-amber-300 px-4 py-3">
         <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm">
             <div class="flex items-center gap-2">
                 <i data-lucide="alert-triangle" class="w-5 h-5 flex-shrink-0"></i>
@@ -145,7 +145,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <!-- Búsqueda en vivo -->
                     <div class="relative lg:col-span-2">
-                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
+                        <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-500"></i>
                         <input type="text" id="filterSearch" oninput="handleFilterChange()" placeholder="Buscar por FP, Cliente, Contenedor, Pedido SAP..." class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50/50">
                     </div>
 
@@ -205,17 +205,17 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs sm:text-sm">
-                        <thead class="bg-slate-50/80 text-slate-500 uppercase text-[11px] font-bold tracking-wider border-b border-slate-200">
+                        <thead class="bg-slate-50/80 text-slate-500 uppercase text-xs font-bold tracking-wide border-b border-slate-200">
                             <tr>
-                                <th class="px-4 py-3.5">FP / Consecutivo</th>
-                                <th class="px-4 py-3.5">Cliente & Destino</th>
-                                <th class="px-4 py-3.5">Modalidad & Incoterm</th>
+                                <th class="px-4 py-3.5">FP</th>
+                                <th class="px-4 py-3.5">Cliente y destino</th>
+                                <th class="px-4 py-3.5">Modalidad e Incoterm</th>
                                 <th class="px-4 py-3.5">Contenedor / Guía</th>
                                 <th class="px-4 py-3.5">Etapa Actual</th>
                                 <th class="px-2 py-3.5" title="Hitos en paralelo: estibas, booking y factura">Hitos</th>
-                                <th class="px-4 py-3.5">Inactividad</th>
-                                <th class="px-4 py-3.5">Pedidos SAP</th>
-                                <th class="px-4 py-3.5 text-right">Acción</th>
+                                <th class="px-4 py-3.5">Días en la etapa</th>
+                                <th class="px-3 py-3.5" title="Órdenes de venta en SAP">OV</th>
+                                <th class="px-3 py-3.5 text-right">Acción</th>
                             </tr>
                         </thead>
                         <tbody id="operationsTableBody" class="divide-y divide-slate-100">
@@ -233,11 +233,11 @@
             <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm">
                 <div class="flex items-center justify-between pb-5 border-b border-slate-100 mb-6">
                     <div>
-                        <h2 class="text-xl font-extrabold text-slate-900">Registrar Nueva Operación de Exportación</h2>
-                        <p class="text-xs text-slate-500">Crea el registro de control maestro con modulación inicial</p>
+                        <h2 class="text-xl font-extrabold text-slate-900">Registrar nueva FP de exportación</h2>
+                        <p class="text-xs text-slate-500">Crea la FP y deja registrada la fecha de modulación</p>
                     </div>
                     <span class="px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold border border-blue-200">
-                        Etapa 1 Auto-Registrada
+                        La etapa 1 queda registrada al crear la FP
                     </span>
                 </div>
 
@@ -414,14 +414,14 @@
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1">Ocupación Contenedor (%)</label>
                                 <input type="number" step="0.01" min="0" max="150" id="newOpOcupacion" placeholder="Ej: 90 para 90%" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <span class="text-[10px] text-slate-400">90 se guarda como 0.90</span>
+                                <span class="text-xs text-slate-500">90 se guarda como 0.90</span>
                             </div>
 
                             <!-- % Entrega Planta -->
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1">% Entrega Planta (%)</label>
                                 <input type="number" step="0.01" min="0" max="100" id="newOpPorcentajeEntrega" placeholder="Ej: 100 para 100%" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <span class="text-[10px] text-slate-400">100 se guarda como 1.00</span>
+                                <span class="text-xs text-slate-500">100 se guarda como 1.00</span>
                             </div>
 
                             <!-- Estado Planta -->
@@ -476,7 +476,7 @@
 
             <!-- Estado vacío: ninguna FP seleccionada -->
             <div id="detailEmptyState" class="hidden bg-white p-10 rounded-2xl border border-slate-200 shadow-sm text-center max-w-xl mx-auto space-y-4">
-                <i data-lucide="file-search" class="w-10 h-10 mx-auto text-slate-400"></i>
+                <i data-lucide="file-search" class="w-10 h-10 mx-auto text-slate-500"></i>
                 <div>
                     <h2 class="text-lg font-bold text-slate-900">Elige una FP para ver su detalle</h2>
                     <p class="text-sm text-slate-600 mt-1">Escribe el número de la FP o ábrela desde la lista de Operaciones.</p>
@@ -535,27 +535,27 @@
                 <!-- Fila 1: Datos Base -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pb-3 border-b border-slate-100">
                     <div>
-                        <span class="text-slate-400 block font-medium">Modalidad & Incoterm</span>
+                        <span class="text-slate-500 block font-medium">Modalidad e Incoterm</span>
                         <span id="detModalidad" class="font-bold text-slate-800">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Contenedor / Guía</span>
+                        <span class="text-slate-500 block font-medium">Contenedor / Guía</span>
                         <span id="detContenedor" class="font-bold font-mono text-slate-800">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Responsable COMEX</span>
+                        <span class="text-slate-500 block font-medium">Responsable COMEX</span>
                         <span id="detResponsable" class="font-bold text-blue-600">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Naviera</span>
+                        <span class="text-slate-500 block font-medium">Naviera</span>
                         <span id="detNaviera" class="font-bold text-slate-800">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Agente de Carga</span>
+                        <span class="text-slate-500 block font-medium">Agente de Carga</span>
                         <span id="detAgente" class="font-bold text-slate-800">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Fecha Modulación</span>
+                        <span class="text-slate-500 block font-medium">Fecha Modulación</span>
                         <span id="detFechaModulacion" class="font-bold text-slate-800">-</span>
                     </div>
                 </div>
@@ -563,27 +563,27 @@
                 <!-- Fila 2: Datos de Despacho y Facturación (Firplak) -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                     <div>
-                        <span class="text-slate-400 block font-medium">Estado Facturación</span>
+                        <span class="text-slate-500 block font-medium">Estado Facturación</span>
                         <span id="detEstadoFacturacion" class="inline-block mt-0.5">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Tipo FP</span>
+                        <span class="text-slate-500 block font-medium">Tipo FP</span>
                         <span id="detTipoFp" class="font-bold text-slate-800">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Decisión del Mes</span>
+                        <span class="text-slate-500 block font-medium">Decisión del Mes</span>
                         <span id="detDecisionMes" class="font-bold text-slate-800">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">N° BL / Fecha BL</span>
+                        <span class="text-slate-500 block font-medium">N° BL / Fecha BL</span>
                         <span id="detBlInfo" class="font-bold text-slate-800 font-mono">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">MN / VY</span>
+                        <span class="text-slate-500 block font-medium">MN / VY</span>
                         <span id="detMotonaveViaje" class="font-bold text-slate-800">-</span>
                     </div>
                     <div>
-                        <span class="text-slate-400 block font-medium">Ocupación / Entrega</span>
+                        <span class="text-slate-500 block font-medium">Ocupación / Entrega</span>
                         <span id="detOcupacionEntrega" class="font-bold text-slate-800">-</span>
                     </div>
                 </div>
@@ -595,7 +595,7 @@
                     <span class="font-bold text-amber-900 flex items-center gap-1.5">
                         <i data-lucide="file-text" class="w-4 h-4"></i> Cotización sin FP enviada a MAC
                     </span>
-                    <span id="detCotMotivo" class="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-bold uppercase text-[10px]">MUESTRA</span>
+                    <span id="detCotMotivo" class="px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-bold uppercase text-xs">MUESTRA</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-slate-700">
                     <div><strong>Fecha Envío MAC:</strong> <span id="detCotFechaMac"></span></div>
@@ -608,8 +608,8 @@
             <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex items-center justify-between">
                     <div>
-                        <h3 class="font-extrabold text-base text-slate-900">Línea de Tiempo Operacional (8 Etapas)</h3>
-                        <p class="text-xs text-slate-500">Secuencia estricta de control. Solo se puede avanzar a la siguiente etapa pendiente.</p>
+                        <h3 class="font-extrabold text-base text-slate-900">Etapas de la FP (8)</h3>
+                        <p class="text-xs text-slate-500">Las etapas se registran en orden: solo se puede registrar la siguiente.</p>
                     </div>
                 </div>
 
@@ -628,23 +628,23 @@
             <!-- DOS COLUMNAS: HISTORIAL APPEND-ONLY Y PEDIDOS SAP -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 
-                <!-- Columna 1: Auditoría Append-Only de Transiciones -->
+                <!-- Columna 1: historial de etapas (solo se agregan registros) -->
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                         <div class="flex items-center gap-2">
                             <i data-lucide="history" class="w-4 h-4 text-blue-600"></i>
-                            <h4 class="font-bold text-sm text-slate-900">Historial Inmutable de Etapas (Audit Log)</h4>
+                            <h4 class="font-bold text-sm text-slate-900">Historial de etapas</h4>
                         </div>
-                        <span class="text-[11px] text-slate-400 font-mono">Append-Only</span>
+                        <span class="text-xs text-slate-500">Los registros no se borran</span>
                     </div>
 
                     <div class="overflow-x-auto max-h-72">
                         <table class="w-full text-left text-xs">
-                            <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
+                            <thead class="bg-slate-50 text-slate-500 uppercase text-xs font-bold border-b border-slate-200">
                                 <tr>
                                     <th class="px-4 py-2">Registrado</th>
                                     <th class="px-4 py-2">Etapa</th>
-                                    <th class="px-4 py-2">Fecha Hito</th>
+                                    <th class="px-4 py-2">Fecha de la etapa</th>
                                     <th class="px-4 py-2">Responsable</th>
                                     <th class="px-4 py-2">Observaciones</th>
                                 </tr>
@@ -661,11 +661,11 @@
                     <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                         <div>
                             <h4 class="font-bold text-sm text-slate-900 flex items-center gap-2">
-                                <i data-lucide="layers" class="w-4 h-4 text-indigo-600"></i> Órdenes de Venta (SAP)
+                                <i data-lucide="layers" class="w-4 h-4 text-blue-700"></i> Órdenes de Venta (SAP)
                             </h4>
-                            <p class="text-xs text-slate-500">Gestión de OVs y facturación parcial asociada</p>
+                            <p class="text-xs text-slate-500">OV de esta FP y sus facturas</p>
                         </div>
-                        <button onclick="openAddOvModal()" class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                        <button onclick="openAddOvModal()" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
                             <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar OV
                         </button>
                     </div>
@@ -691,8 +691,8 @@
             <!-- Barra de Filtros del Dashboard -->
             <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h2 class="text-lg font-black text-slate-900">Dashboard de Control y Analítica Logística</h2>
-                    <p class="text-xs text-slate-500">Métricas de Lead Time, cuellos de botella y rendimiento de navieras</p>
+                    <h2 class="text-lg font-black text-slate-900">Indicadores de exportación</h2>
+                    <p class="text-xs text-slate-500">Cuánto tarda cada tramo del proceso, navieras, agentes de carga y FP por responsable</p>
                 </div>
 
                 <div class="flex items-center gap-3">
@@ -719,23 +719,23 @@
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                            <span class="font-bold text-blue-700">Tramo 1 (Total)</span>
-                            <span id="ltModCount" class="text-[11px] bg-slate-100 px-2 py-0.5 rounded-full font-semibold">0 ops</span>
+                            <span class="font-bold text-blue-700">Proceso completo</span>
+                            <span id="ltModCount" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0 FP</span>
                         </div>
-                        <h4 class="text-xs font-bold text-slate-800 leading-snug">Modulación final → Bodega cliente</h4>
+                        <h3 class="text-xs font-bold text-slate-800 leading-snug">De la modulación a la bodega del cliente</h3>
                     </div>
                     <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-1 text-center">
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Promedio</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="Promedio de días">Promedio</span>
                             <span id="ltModAvg" class="text-sm font-black text-slate-900">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Mediana</span>
+                            <span class="text-xs text-slate-500 block uppercase">Mediana</span>
                             <span id="ltModMed" class="text-sm font-black text-blue-600">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">P90</span>
-                            <span id="ltModP90" class="text-sm font-black text-amber-600">-</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="9 de cada 10 FP tardaron esto o menos">9 de 10</span>
+                            <span id="ltModP90" class="text-sm font-black text-amber-700">-</span>
                         </div>
                     </div>
                 </div>
@@ -744,23 +744,23 @@
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                            <span class="font-bold text-indigo-700">Tramo 2 (Logístico)</span>
-                            <span id="ltDespCount" class="text-[11px] bg-slate-100 px-2 py-0.5 rounded-full font-semibold">0 ops</span>
+                            <span class="font-bold text-blue-800">Despacho a entrega</span>
+                            <span id="ltDespCount" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0 FP</span>
                         </div>
-                        <h4 class="text-xs font-bold text-slate-800 leading-snug">Despacho puerto → Bodega cliente</h4>
+                        <h3 class="text-xs font-bold text-slate-800 leading-snug">Del despacho a puerto a la bodega del cliente</h3>
                     </div>
                     <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-1 text-center">
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Promedio</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="Promedio de días">Promedio</span>
                             <span id="ltDespAvg" class="text-sm font-black text-slate-900">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Mediana</span>
-                            <span id="ltDespMed" class="text-sm font-black text-indigo-600">-</span>
+                            <span class="text-xs text-slate-500 block uppercase">Mediana</span>
+                            <span id="ltDespMed" class="text-sm font-black text-blue-700">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">P90</span>
-                            <span id="ltDespP90" class="text-sm font-black text-amber-600">-</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="9 de cada 10 FP tardaron esto o menos">9 de 10</span>
+                            <span id="ltDespP90" class="text-sm font-black text-amber-700">-</span>
                         </div>
                     </div>
                 </div>
@@ -769,23 +769,23 @@
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                            <span class="font-bold text-cyan-700">Tramo 3 (Tránsito)</span>
-                            <span id="ltEmbCount" class="text-[11px] bg-slate-100 px-2 py-0.5 rounded-full font-semibold">0 ops</span>
+                            <span class="font-bold text-cyan-700">Tránsito marítimo</span>
+                            <span id="ltEmbCount" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0 FP</span>
                         </div>
-                        <h4 class="text-xs font-bold text-slate-800 leading-snug">Embarque → Llegada puerto destino</h4>
+                        <h3 class="text-xs font-bold text-slate-800 leading-snug">Del zarpe a la llegada al puerto destino</h3>
                     </div>
                     <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-1 text-center">
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Promedio</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="Promedio de días">Promedio</span>
                             <span id="ltEmbAvg" class="text-sm font-black text-slate-900">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Mediana</span>
+                            <span class="text-xs text-slate-500 block uppercase">Mediana</span>
                             <span id="ltEmbMed" class="text-sm font-black text-cyan-600">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">P90</span>
-                            <span id="ltEmbP90" class="text-sm font-black text-amber-600">-</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="9 de cada 10 FP tardaron esto o menos">9 de 10</span>
+                            <span id="ltEmbP90" class="text-sm font-black text-amber-700">-</span>
                         </div>
                     </div>
                 </div>
@@ -794,23 +794,23 @@
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
-                            <span class="font-bold text-emerald-700">Tramo 4 (Destino)</span>
-                            <span id="ltPtoCount" class="text-[11px] bg-slate-100 px-2 py-0.5 rounded-full font-semibold">0 ops</span>
+                            <span class="font-bold text-emerald-700">Entrega en destino</span>
+                            <span id="ltPtoCount" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0 FP</span>
                         </div>
-                        <h4 class="text-xs font-bold text-slate-800 leading-snug">Llegada puerto → Bodega cliente</h4>
+                        <h3 class="text-xs font-bold text-slate-800 leading-snug">Del puerto destino a la bodega del cliente</h3>
                     </div>
                     <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-1 text-center">
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Promedio</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="Promedio de días">Promedio</span>
                             <span id="ltPtoAvg" class="text-sm font-black text-slate-900">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">Mediana</span>
-                            <span id="ltPtoMed" class="text-sm font-black text-emerald-600">-</span>
+                            <span class="text-xs text-slate-500 block uppercase">Mediana</span>
+                            <span id="ltPtoMed" class="text-sm font-black text-emerald-700">-</span>
                         </div>
                         <div>
-                            <span class="text-[10px] text-slate-400 block uppercase">P90</span>
-                            <span id="ltPtoP90" class="text-sm font-black text-amber-600">-</span>
+                            <span class="text-xs text-slate-500 block uppercase" title="9 de cada 10 FP tardaron esto o menos">9 de 10</span>
+                            <span id="ltPtoP90" class="text-sm font-black text-amber-700">-</span>
                         </div>
                     </div>
                 </div>
@@ -822,8 +822,8 @@
                 <!-- Navieras -->
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                     <div class="flex items-center justify-between">
-                        <h4 class="font-bold text-sm text-slate-900">Tiempos de Tránsito por Naviera</h4>
-                        <span class="text-[11px] text-slate-500">Embarque → Llegada puerto</span>
+                        <h3 class="font-bold text-sm text-slate-900">Días de tránsito por naviera</h3>
+                        <span class="text-xs text-slate-500">Embarque → Llegada puerto</span>
                     </div>
                     <div class="h-56">
                         <canvas id="chartNavieras"></canvas>
@@ -833,8 +833,8 @@
                 <!-- Agentes de Carga -->
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                     <div class="flex items-center justify-between">
-                        <h4 class="font-bold text-sm text-slate-900">Gestión Portuaria por Agente de Carga</h4>
-                        <span class="text-[11px] text-slate-500">Ingreso a puerto → Embarque</span>
+                        <h3 class="font-bold text-sm text-slate-900">Días en puerto por agente de carga</h3>
+                        <span class="text-xs text-slate-500">Ingreso a puerto → Embarque</span>
                     </div>
                     <div class="h-56">
                         <canvas id="chartAgentes"></canvas>
@@ -844,7 +844,7 @@
 
             <!-- SECCIÓN 3: CARGA POR RESPONSABLE & ETAPAS -->
             <div class="space-y-4">
-                <h3 class="font-black text-base text-slate-900">Carga Operativa y Cuellos de Botella por Responsable</h3>
+                <h3 class="font-black text-base text-slate-900">FP por responsable y dónde se represan</h3>
                 
                 <!-- Tarjetas de Responsables -->
                 <div id="responsiblesCardsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -853,7 +853,7 @@
 
                 <!-- Gráfico de distribución de operaciones por etapa y responsable -->
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-                    <h4 class="font-bold text-sm text-slate-900">Operaciones Activas por Etapa y Responsable</h4>
+                    <h3 class="font-bold text-sm text-slate-900">FP activas por etapa y responsable</h3>
                     <div class="h-64">
                         <canvas id="chartStagesByResp"></canvas>
                     </div>
@@ -863,15 +863,15 @@
             <!-- SECCIÓN 3B: HITOS EN PARALELO ATRASADOS -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
                 <div>
-                    <h4 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
                         <i data-lucide="git-branch" class="w-5 h-5 text-amber-700"></i> <span>Hitos en paralelo atrasados (<span id="hitosAtrasadosCount">0</span>)</span>
-                    </h4>
+                    </h3>
                     <p class="text-xs text-slate-500">Estibas sin pedir a Focolsa a tiempo, FP en CEDI sin booking y FP en despacho sin factura. Solo FP activas antes del zarpe.</p>
                     <p id="hitosAtrasadosAviso" class="hidden text-xs text-slate-500 mt-1">Por ahora solo se evalúa la factura; estibas y booking se activan con la migración de hitos.</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold border-b border-slate-200">
+                        <thead class="bg-slate-50 text-slate-500 uppercase text-xs font-bold border-b border-slate-200">
                             <tr><th class="px-4 py-2.5">FP</th><th class="px-4 py-2.5">Cliente</th><th class="px-4 py-2.5">Hito</th><th class="px-4 py-2.5">Detalle</th><th class="px-4 py-2.5 text-right">Acción</th></tr>
                         </thead>
                         <tbody id="hitosAtrasadosTableBody"></tbody>
@@ -883,9 +883,9 @@
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
                     <div>
-                        <h4 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                        <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
                             <i data-lucide="clock" class="w-5 h-5 text-amber-700"></i> <span>FP atrasadas (<span id="dashStagnantCount">0</span>)</span>
-                        </h4>
+                        </h3>
                         <p class="text-xs text-slate-500">FP activas que llevan en su etapa más días que el límite de esa etapa. Las más atrasadas, primero.</p>
                     </div>
                 </div>
@@ -896,7 +896,7 @@
 
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
+                        <thead class="bg-slate-50 text-slate-500 uppercase text-xs font-bold border-b border-slate-200">
                             <tr>
                                 <th class="px-4 py-2.5">FP / Consecutivo</th>
                                 <th class="px-4 py-2.5">Destino</th>
@@ -927,9 +927,9 @@
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
                     <div>
-                        <h4 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                            <i data-lucide="clock" class="w-5 h-5 text-amber-600"></i> Pedidos Facturados Sin Despachar a Puerto
-                        </h4>
+                        <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                            <i data-lucide="clock" class="w-5 h-5 text-amber-700"></i> Pedidos Facturados Sin Despachar a Puerto
+                        </h3>
                         <p class="text-xs text-slate-500">Órdenes de venta facturadas que aún no han alcanzado el Despacho a Puerto (Etapa 4). Ordenadas por urgencia.</p>
                     </div>
                     <span id="badgeInvoicedUnshippedCount" class="text-xs font-bold px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full">
@@ -939,15 +939,15 @@
 
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200">
+                        <thead class="bg-slate-50 text-slate-500 uppercase text-xs font-bold border-b border-slate-200">
                             <tr>
-                                <th class="px-4 py-2.5">Operación FP</th>
+                                <th class="px-4 py-2.5">FP</th>
                                 <th class="px-4 py-2.5">Cliente</th>
                                 <th class="px-4 py-2.5">Orden de Venta (OV)</th>
                                 <th class="px-4 py-2.5">Ingreso SAP</th>
                                 <th class="px-4 py-2.5">Primera Factura</th>
                                 <th class="px-4 py-2.5 text-center">Facturas</th>
-                                <th class="px-4 py-2.5 text-right">Días Facturado Sin Despachar</th>
+                                <th class="px-4 py-2.5 text-right">Días facturada sin despachar</th>
                             </tr>
                         </thead>
                         <tbody id="invoicedUnshippedTableBody" class="divide-y divide-slate-100">
@@ -973,7 +973,7 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 id="modalStageTitle" class="font-bold text-base text-slate-900">Registrar Siguiente Etapa</h3>
-                <button onclick="closeRegisterStageModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeRegisterStageModal()" class="text-slate-500 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -1018,9 +1018,9 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                    <i data-lucide="layers" class="w-5 h-5 text-indigo-600"></i> Agregar Orden de Venta (OV)
+                    <i data-lucide="layers" class="w-5 h-5 text-blue-700"></i> Agregar Orden de Venta (OV)
                 </h3>
-                <button onclick="closeAddOvModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeAddOvModal()" class="text-slate-500 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -1058,7 +1058,7 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 id="modalHitoTitulo" class="font-bold text-base text-slate-900">Registrar hito</h3>
-                <button type="button" onclick="closeHitoModal()" class="text-slate-400 hover:text-slate-600" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <button type="button" onclick="closeHitoModal()" class="text-slate-500 hover:text-slate-600" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <form onsubmit="handleConfirmHito(event)" class="space-y-4 text-sm">
                 <input type="hidden" id="modalHitoTipo">
@@ -1097,16 +1097,16 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                    <i data-lucide="file-text" class="w-5 h-5 text-emerald-600"></i> Registrar Factura en OV
+                    <i data-lucide="file-text" class="w-5 h-5 text-emerald-700"></i> Registrar Factura en OV
                 </h3>
-                <button onclick="closeAddFacturaModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeAddFacturaModal()" class="text-slate-500 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
             <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs flex items-center gap-2">
                 <span class="text-slate-500">Asociada a la OV:</span>
-                <span id="modalFacturaOvBadge" class="font-bold font-mono text-indigo-700">-</span>
+                <span id="modalFacturaOvBadge" class="font-bold font-mono text-blue-800">-</span>
             </div>
 
             <form onsubmit="handleConfirmAddFactura(event)" class="space-y-4 text-xs sm:text-sm">
@@ -1125,14 +1125,14 @@
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1">Valor Facturado (USD)</label>
                     <input type="number" step="0.01" min="0" id="modalFacturaValorUsd" placeholder="0.00" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold">
-                    <span class="text-[10px] text-slate-400">Total facturado USD según reporte SQL de SAP (opcional)</span>
+                    <span class="text-xs text-slate-500">Total facturado USD según reporte SQL de SAP (opcional)</span>
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                     <button type="button" onclick="closeAddFacturaModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition">
                         Cancelar
                     </button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-md shadow-emerald-500/20 transition">
+                    <button type="submit" class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-md shadow-emerald-500/20 transition">
                         Guardar Factura
                     </button>
                 </div>
@@ -1155,7 +1155,7 @@
                         <p class="text-xs text-slate-500">Actualiza los datos maestros y de despacho de esta operación</p>
                     </div>
                 </div>
-                <button onclick="closeEditOperationModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeEditOperationModal()" class="text-slate-500 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
@@ -1250,13 +1250,13 @@
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Ocupación Contenedor (%)</label>
                             <input type="number" step="0.01" min="0" max="150" id="editOpOcupacion" placeholder="Ej: 90 para 90%" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            <span class="text-[10px] text-slate-400">90 se almacena como 0.90</span>
+                            <span class="text-xs text-slate-500">90 se almacena como 0.90</span>
                         </div>
 
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">% Entrega Planta (%)</label>
                             <input type="number" step="0.01" min="0" max="100" id="editOpPorcentajeEntrega" placeholder="Ej: 100 para 100%" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            <span class="text-[10px] text-slate-400">100 se almacena como 1.00</span>
+                            <span class="text-xs text-slate-500">100 se almacena como 1.00</span>
                         </div>
 
                         <div>
@@ -1305,18 +1305,18 @@
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 id="modalCorrectTitle" class="font-bold text-base text-slate-900 flex items-center gap-2">
-                    <i data-lucide="calendar" class="w-5 h-5 text-amber-600"></i> Corregir Fecha de Etapa
+                    <i data-lucide="calendar" class="w-5 h-5 text-amber-700"></i> Corregir Fecha de Etapa
                 </h3>
-                <button onclick="closeCorrectStageModal()" class="text-slate-400 hover:text-slate-600">
+                <button onclick="closeCorrectStageModal()" class="text-slate-500 hover:text-slate-600">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
             <div class="bg-amber-50 border border-amber-200/80 p-3 rounded-xl text-xs text-amber-900 space-y-1">
                 <div class="font-bold flex items-center gap-1.5">
-                    <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600"></i> Auditoría inmutable (Append-Only)
+                    <i data-lucide="alert-circle" class="w-4 h-4 text-amber-700"></i> La corrección queda en el historial
                 </div>
-                <p class="text-amber-800">Esta acción agregará un nuevo registro de corrección al historial para mantener trazabilidad. La fecha anterior se conserva en el historial de auditoría.</p>
+                <p class="text-amber-800">Esta acción agregará un nuevo registro de corrección al historial para mantener trazabilidad. La fecha anterior no se borra.</p>
             </div>
 
             <form onsubmit="handleConfirmCorrectStage(event)" class="space-y-4 text-xs sm:text-sm">
@@ -1344,7 +1344,7 @@
                     <button type="button" onclick="closeCorrectStageModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition">
                         Cancelar
                     </button>
-                    <button type="submit" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-md shadow-amber-500/20 transition">
+                    <button type="submit" class="px-5 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-xl font-bold shadow-md shadow-amber-500/20 transition">
                         Guardar Corrección
                     </button>
                 </div>
@@ -1357,9 +1357,9 @@
     <!-- ====================================================================== -->
     <div id="modalDeleteOperation" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
-            <div class="flex items-center gap-3 text-rose-600">
+            <div class="flex items-center gap-3 text-rose-700">
                 <div class="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
-                    <i data-lucide="alert-octagon" class="w-6 h-6 text-rose-600"></i>
+                    <i data-lucide="alert-octagon" class="w-6 h-6 text-rose-700"></i>
                 </div>
                 <div>
                     <h3 class="font-bold text-base text-slate-900">¿Eliminar Operación Definitivamente?</h3>

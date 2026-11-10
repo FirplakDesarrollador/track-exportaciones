@@ -212,7 +212,7 @@
                                 <th class="px-4 py-3.5">Modalidad & Incoterm</th>
                                 <th class="px-4 py-3.5">Contenedor / Guía</th>
                                 <th class="px-4 py-3.5">Etapa Actual</th>
-                                <th class="px-4 py-3.5">Facturación</th>
+                                <th class="px-2 py-3.5" title="Hitos en paralelo: estibas, booking y factura">Hitos</th>
                                 <th class="px-4 py-3.5">Inactividad</th>
                                 <th class="px-4 py-3.5">Pedidos SAP</th>
                                 <th class="px-4 py-3.5 text-right">Acción</th>
@@ -617,6 +617,12 @@
                 <div id="timelineStepperContainer" class="pt-2">
                     <!-- Inyectado dinámicamente -->
                 </div>
+
+                <!-- Hitos en paralelo (estibas, booking, factura/cartera) -->
+                <div class="pt-3 border-t border-slate-100 space-y-2">
+                    <h4 class="text-xs font-bold text-slate-700">Hitos en paralelo</h4>
+                    <div id="hitosParalelosContainer" class="space-y-2"></div>
+                </div>
             </div>
 
             <!-- DOS COLUMNAS: HISTORIAL APPEND-ONLY Y PEDIDOS SAP -->
@@ -854,6 +860,25 @@
                 </div>
             </div>
 
+            <!-- SECCIÓN 3B: HITOS EN PARALELO ATRASADOS -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div>
+                    <h4 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                        <i data-lucide="git-branch" class="w-5 h-5 text-amber-700"></i> <span>Hitos en paralelo atrasados (<span id="hitosAtrasadosCount">0</span>)</span>
+                    </h4>
+                    <p class="text-xs text-slate-500">Estibas sin pedir a Focolsa a tiempo, FP en CEDI sin booking y FP en despacho sin factura. Solo FP activas antes del zarpe.</p>
+                    <p id="hitosAtrasadosAviso" class="hidden text-xs text-slate-500 mt-1">Por ahora solo se evalúa la factura; estibas y booking se activan con la migración de hitos.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold border-b border-slate-200">
+                            <tr><th class="px-4 py-2.5">FP</th><th class="px-4 py-2.5">Cliente</th><th class="px-4 py-2.5">Hito</th><th class="px-4 py-2.5">Detalle</th><th class="px-4 py-2.5 text-right">Acción</th></tr>
+                        </thead>
+                        <tbody id="hitosAtrasadosTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
             <!-- SECCIÓN 4: OPERACIONES ESTANCADAS (PARAMETRIZABLE) -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
@@ -1023,6 +1048,43 @@
                     <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md shadow-indigo-500/20 transition">
                         Guardar OV
                     </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTRAR HITO EN PARALELO (estibas / booking) -->
+    <div id="modalHito" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 id="modalHitoTitulo" class="font-bold text-base text-slate-900">Registrar hito</h3>
+                <button type="button" onclick="closeHitoModal()" class="text-slate-400 hover:text-slate-600" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleConfirmHito(event)" class="space-y-4 text-sm">
+                <input type="hidden" id="modalHitoTipo">
+                <div id="modalHitoEstibas" class="hidden">
+                    <label for="modalHitoEstibasFecha" class="block font-semibold text-slate-700 mb-1">Fecha del correo "PEDIDO DE ESTIBAS" a Focolsa *</label>
+                    <input type="date" id="modalHitoEstibasFecha" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div id="modalHitoBooking" class="hidden space-y-3">
+                    <div>
+                        <label for="modalHitoBookingNumero" class="block font-semibold text-slate-700 mb-1">Número de booking</label>
+                        <input type="text" id="modalHitoBookingNumero" placeholder="Ej: CMAU1234567" class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="modalHitoBookingFecha" class="block font-semibold text-slate-700 mb-1">Confirmado el</label>
+                            <input type="date" id="modalHitoBookingFecha" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="modalHitoBookingEtd" class="block font-semibold text-slate-700 mb-1">ETD (zarpe planeado)</label>
+                            <input type="date" id="modalHitoBookingEtd" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeHitoModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 font-semibold hover:bg-slate-50">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold">Guardar</button>
                 </div>
             </form>
         </div>

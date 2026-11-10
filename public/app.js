@@ -149,7 +149,24 @@ const UMBRALES_ESTANCAMIENTO = {
     },
     // A partir de estos días sin registrar nada, lo más probable es que la FP ya avanzó
     // y el tracker no se actualizó: se muestra aparte, en gris, como "Sin actualizar".
-    diasSinActualizar: 60
+    diasSinActualizar: 60,
+
+    // Hitos en paralelo (no son etapas de la secuencia; corren junto a ellas).
+    hitos: {
+        // Estibas: el plazo inicia con el correo de Ventas Internas del pedido CONFIRMADO
+        // y se cumple con el primer correo "PEDIDO DE ESTIBAS" a Focolsa (reglas KPI).
+        estibas: { diasHabiles: 7 },
+        // Booking: según el proceso va en D-28 a D-21 del zarpe y es requisito del cargue en CEDI.
+        // Atrasado si la FP ya llegó a esta etapa sin booking, o si faltan menos de
+        // diasAntesEtd días para el ETD programado.
+        booking: { requeridoAntesDeEtapa: 3, diasAntesEtd: 21, noAplicaModalidades: ['terrestre', 'courier'] },
+        // Factura: la decide el cierre de mes y es requisito de los documentos de aduana (D-4/5).
+        // Atrasada si la FP ya llegó a esta etapa con OV sin factura vigente.
+        factura: { requeridaAntesDeEtapa: 4 },
+        // Después del zarpe (etapa 6) los hitos que falten no generan alerta: se muestran como
+        // "sin registro" (son FP antiguas o cargadas antes de estos campos).
+        sinAlertaDesdeEtapa: 6
+    }
 };
 
 function diasSinMovimiento(op) {
@@ -178,6 +195,172 @@ function badgeEstancamiento(ev) {
             Sin actualizar · ${ev.dias} d</span>`;
     }
     return `<span class="text-xs text-slate-600 whitespace-nowrap">${ev.dias} días</span>`;
+}
+
+// ----------------------------------------------------------------------------
+// 3.1.1 HITOS EN PARALELO: ESTIBAS, BOOKING, FACTURA / CARTERA
+// ----------------------------------------------------------------------------
+// Las columnas estibas_* y booking_* llegan con la migración 20261110_hitos_paralelos.sql.
+// Mientras no existan, la app lo detecta y muestra estos hitos como "sin activar" (no rompe nada).
+function hitosColumnasDisponibles() {
+    return (AppState.operations || []).some(o => o && Object.prototype.hasOwnProperty.call(o, 'estibas_inicio_at'));
+}
+
+function sumarDiasHabiles(fecha, n) {
+    // Aproximación sin festivos: el valor oficial es estibas_vence_at, que calcula la automatización con festivos CO.
+    const d = new Date(fecha);
+    let k = 0;
+    while (k < n) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w !== 0 && w !== 6) k++; }
+    return d;
+}
+
+const fmtFechaCorta = v => {
+    if (!v) return '';
+    const d = new Date(String(v).length <= 10 ? v + 'T12:00:00' : v);
+    return isNaN(d) ? String(v) : d.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+// Cada hito devuelve { estado, texto, detalle }.
+// estado: 'cumplido' | 'pendiente' | 'atrasado' | 'no_aplica' | 'sin_dato' | 'sin_activar'
+function evaluarHitos(op) {
+    const cfg = UMBRALES_ESTANCAMIENTO.hitos;
+    const etapa = op.etapa_actual_orden || 1;
+    const hoy = new Date();
+    const conColumnas = hitosColumnasDisponibles();
+    // Tras el zarpe, o si la FP lleva 60+ días sin registros ("Sin actualizar"), lo que falte no alerta.
+    const despuesZarpe = etapa >= cfg.sinAlertaDesdeEtapa || evaluarEstancamiento(op).nivel === 'sin_actualizar';
+    const res = {};
+
+    // --- Estibas
+    if (!conColumnas) res.estibas = { estado: 'sin_activar', texto: 'Estibas', detalle: 'Se activa al aplicar la migración de hitos.' };
+    else if (op.estibas_requeridas === false) res.estibas = { estado: 'no_aplica', texto: 'Estibas', detalle: 'No requiere estibas.' };
+    else if (op.estibas_pedidas_at) {
+        const vence = op.estibas_vence_at ? new Date(op.estibas_vence_at) : (op.estibas_inicio_at ? sumarDiasHabiles(op.estibas_inicio_at, cfg.estibas.diasHabiles) : null);
+        const tarde = vence && new Date(op.estibas_pedidas_at) > vence;
+        res.estibas = { estado: 'cumplido', texto: 'Estibas', detalle: `Pedidas a Focolsa el ${fmtFechaCorta(op.estibas_pedidas_at)}${tarde ? ' (tarde)' : ''}.`, tarde };
+    } else if (op.estibas_inicio_at) {
+        const vence = op.estibas_vence_at ? new Date(op.estibas_vence_at) : sumarDiasHabiles(op.estibas_inicio_at, cfg.estibas.diasHabiles);
+        const atrasado = hoy > vence && !despuesZarpe;
+        res.estibas = { estado: atrasado ? 'atrasado' : 'pendiente', texto: 'Estibas', detalle: `Plazo desde ${fmtFechaCorta(op.estibas_inicio_at)}; vence ${fmtFechaCorta(vence)} (${cfg.estibas.diasHabiles} días hábiles).` };
+    } else res.estibas = { estado: 'sin_dato', texto: 'Estibas', detalle: etapa >= 2 ? 'Sin correo de Ventas Internas registrado.' : 'Inicia con el pedido confirmado (OV).' };
+
+    // --- Booking
+    const modal = String(op.modalidad || '').toLowerCase();
+    if (cfg.booking.noAplicaModalidades.includes(modal)) res.booking = { estado: 'no_aplica', texto: 'Booking', detalle: `No aplica para ${op.modalidad}.` };
+    else if (!conColumnas) res.booking = { estado: 'sin_activar', texto: 'Booking', detalle: 'Se activa al aplicar la migración de hitos.' };
+    else if (op.booking_numero || op.booking_confirmado_at) {
+        res.booking = { estado: 'cumplido', texto: 'Booking', detalle: `${op.booking_numero ? 'N° ' + op.booking_numero : 'Confirmado'}${op.booking_confirmado_at ? ' · ' + fmtFechaCorta(op.booking_confirmado_at) : ''}${op.booking_etd ? ' · ETD ' + fmtFechaCorta(op.booking_etd) : ''}` };
+    } else if (despuesZarpe || op.documento_transporte) {
+        res.booking = { estado: 'sin_dato', texto: 'Booking', detalle: despuesZarpe ? 'Ya zarpó; no se registró el booking.' : 'Hay documento de transporte; falta registrar el booking.' };
+    } else {
+        const etd = op.booking_etd || op.fecha_programada_despacho;
+        const porEtapa = etapa >= cfg.booking.requeridoAntesDeEtapa;
+        const porEtd = etd && (new Date(etd + 'T12:00:00') - hoy) / 86400000 < cfg.booking.diasAntesEtd;
+        res.booking = { estado: (porEtapa || porEtd) ? 'atrasado' : 'pendiente', texto: 'Booking',
+            detalle: porEtapa ? 'La FP ya está en CEDI o después y no tiene booking.' : porEtd ? `Faltan menos de ${cfg.booking.diasAntesEtd} días para el ETD ${fmtFechaCorta(etd)}.` : 'Se pide en D-28 a D-21 del zarpe.' };
+    }
+
+    // --- Factura (usa facturas existentes) y cartera (saldo_usd de REVISION CARTERA EXTERIOR)
+    const pedidos = op.pedidos || [];
+    const estFact = calcularEstadoFacturacion(op);
+    const vigentes = pedidos.flatMap(p => facturasVigentes(p));
+    const saldo = vigentes.reduce((a, f) => a + (parseFloat(f.saldo_usd) || 0), 0);
+    const conSaldo = vigentes.some(f => f.saldo_usd != null);
+    const cartera = conSaldo ? (saldo > 0.5 ? `Saldo por cobrar USD ${saldo.toLocaleString('es-CO', { maximumFractionDigits: 0 })}` : 'Sin saldo en cartera') : '';
+    if (pedidos.length === 0) res.factura = { estado: 'sin_dato', texto: 'Factura', detalle: 'Aún sin OV.' };
+    else if (estFact === 'FACTURADA') res.factura = { estado: 'cumplido', texto: 'Factura', detalle: `${vigentes.length} factura${vigentes.length === 1 ? '' : 's'} vigente${vigentes.length === 1 ? '' : 's'}.${cartera ? ' ' + cartera + '.' : ''}`, saldo: conSaldo ? saldo : null };
+    else {
+        const atrasado = etapa >= cfg.factura.requeridaAntesDeEtapa && !despuesZarpe;
+        res.factura = { estado: atrasado ? 'atrasado' : (despuesZarpe ? 'sin_dato' : 'pendiente'), texto: 'Factura',
+            detalle: `${estFact === 'PARCIAL' ? 'Facturación parcial' : 'OV sin factura'}${atrasado ? ': se necesita antes del despacho a puerto.' : despuesZarpe ? ': no hay factura registrada.' : '.'}${cartera ? ' ' + cartera + '.' : ''}` };
+    }
+    return res;
+}
+
+const HITO_ESTILOS = {
+    cumplido:    { cls: 'bg-emerald-50 text-emerald-800 border-emerald-200', icon: 'check' },
+    pendiente:   { cls: 'bg-white text-slate-700 border-slate-300', icon: 'circle-dashed' },
+    atrasado:    { cls: 'bg-amber-50 text-amber-800 border-amber-300', icon: 'clock' },
+    no_aplica:   { cls: 'bg-slate-50 text-slate-500 border-slate-200', icon: 'minus' },
+    sin_dato:    { cls: 'bg-slate-50 text-slate-500 border-slate-200', icon: 'help-circle' },
+    sin_activar: { cls: 'bg-slate-50 text-slate-400 border-slate-200 border-dashed', icon: 'lock' }
+};
+const HITO_ESTADO_TXT = { cumplido: 'Cumplido', pendiente: 'Pendiente', atrasado: 'Atrasado', no_aplica: 'No aplica', sin_dato: 'Sin registro', sin_activar: 'Sin activar' };
+
+const HITO_CORTO = { Estibas: 'Est.', Booking: 'Book.', Factura: 'Fact.' };
+function chipHito(h, corto) {
+    const st = HITO_ESTILOS[h.estado] || HITO_ESTILOS.sin_dato;
+    const label = corto ? (HITO_CORTO[h.texto] || h.texto) : h.texto;
+    return `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap ${st.cls}" title="${escapeHtml(h.texto + ': ' + HITO_ESTADO_TXT[h.estado] + (h.tarde ? ' (tarde)' : '') + '. ' + (h.detalle || ''))}">
+        <i data-lucide="${st.icon}" class="w-3 h-3"></i>${escapeHtml(label)}${h.tarde ? '*' : ''}</span>`;
+}
+
+function chipsHitos(op) {
+    const h = evaluarHitos(op);
+    return `<div class="flex flex-nowrap gap-1">${chipHito(h.estibas, true)}${chipHito(h.booking, true)}${chipHito(h.factura, true)}</div>`;
+}
+
+// Carriles bajo la línea de tiempo: cada hito ocupa las columnas de las etapas con las que corre.
+function renderHitosParalelos(op) {
+    const cont = document.getElementById('hitosParalelosContainer');
+    if (!cont) return;
+    const h = evaluarHitos(op);
+    const cfg = UMBRALES_ESTANCAMIENTO.hitos;
+    const conColumnas = hitosColumnasDisponibles();
+    const carriles = [
+        { key: 'estibas', titulo: 'Estibas', ventana: 'Corre con etapas 2–3 (producción)', regla: `Pedirlas a Focolsa en ${cfg.estibas.diasHabiles} días hábiles desde el pedido confirmado.`, span: 'lg:col-start-2 lg:col-span-2', accion: conColumnas && op.estibas_requeridas !== false && !op.estibas_pedidas_at ? 'estibas' : null },
+        { key: 'booking', titulo: 'Booking', ventana: 'Corre con etapas 2–3, antes del cargue en CEDI', regla: `D-28 a D-21 del zarpe; obligatorio antes de la etapa ${cfg.booking.requeridoAntesDeEtapa}.`, span: 'lg:col-start-2 lg:col-span-2', accion: conColumnas && h.booking.estado !== 'no_aplica' ? 'booking' : null },
+        { key: 'factura', titulo: 'Factura y cartera', ventana: 'Después de la OV, antes del despacho a puerto', regla: `Factura vigente por OV antes de la etapa ${cfg.factura.requeridaAntesDeEtapa}. El saldo viene de REVISION CARTERA EXTERIOR.`, span: 'lg:col-start-2 lg:col-span-3', accion: null }
+    ];
+    cont.innerHTML = carriles.map(c => {
+        const x = h[c.key]; const st = HITO_ESTILOS[x.estado] || HITO_ESTILOS.sin_dato;
+        return `
+        <div class="grid grid-cols-1 lg:grid-cols-8 gap-3 items-stretch">
+            <div class="${c.span} border rounded-xl px-3 py-2 flex items-center justify-between gap-3 ${st.cls}">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 text-xs font-bold"><i data-lucide="${st.icon}" class="w-3.5 h-3.5"></i>${escapeHtml(c.titulo)} · ${HITO_ESTADO_TXT[x.estado]}${x.tarde ? ' (tarde)' : ''}</div>
+                    <div class="text-[11px] mt-0.5">${escapeHtml(x.detalle || '')}</div>
+                </div>
+                ${c.accion ? `<button type="button" onclick="openHitoModal('${c.accion}')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-[11px] font-semibold">Registrar</button>` : ''}
+            </div>
+            <div class="hidden lg:flex lg:col-span-3 items-center text-[11px] text-slate-500">${escapeHtml(c.ventana)}. ${escapeHtml(c.regla)}</div>
+        </div>`;
+    }).join('') + (conColumnas ? '' : `<p class="text-[11px] text-slate-500">Estibas y booking se activan cuando se aplique la migración de hitos en Supabase. La factura ya usa los datos actuales.</p>`);
+    if (window.lucide) lucide.createIcons();
+}
+
+function openHitoModal(tipo) {
+    const op = AppState.selectedOperation; if (!op) return;
+    const m = document.getElementById('modalHito'); if (!m) return;
+    document.getElementById('modalHitoTipo').value = tipo;
+    document.getElementById('modalHitoTitulo').textContent = tipo === 'estibas' ? `Estibas pedidas · ${op.fp}` : `Booking · ${op.fp}`;
+    document.getElementById('modalHitoEstibas').classList.toggle('hidden', tipo !== 'estibas');
+    document.getElementById('modalHitoBooking').classList.toggle('hidden', tipo !== 'booking');
+    const hoy = new Date().toISOString().slice(0, 10);
+    document.getElementById('modalHitoEstibasFecha').value = hoy;
+    document.getElementById('modalHitoBookingNumero').value = op.booking_numero || '';
+    document.getElementById('modalHitoBookingFecha').value = (op.booking_confirmado_at || '').slice(0, 10) || hoy;
+    document.getElementById('modalHitoBookingEtd').value = op.booking_etd || '';
+    m.classList.remove('hidden');
+}
+function closeHitoModal() { const m = document.getElementById('modalHito'); if (m) m.classList.add('hidden'); }
+
+async function handleConfirmHito(ev) {
+    ev.preventDefault();
+    const op = AppState.selectedOperation; if (!op) return;
+    const tipo = document.getElementById('modalHitoTipo').value;
+    const cambios = tipo === 'estibas'
+        ? { estibas_pedidas_at: document.getElementById('modalHitoEstibasFecha').value || null, estibas_fuente: `manual:${AppState.currentUser || 'COMEX'}` }
+        : { booking_numero: document.getElementById('modalHitoBookingNumero').value.trim() || null,
+            booking_confirmado_at: document.getElementById('modalHitoBookingFecha').value || null,
+            booking_etd: document.getElementById('modalHitoBookingEtd').value || null,
+            booking_fuente: `manual:${AppState.currentUser || 'COMEX'}` };
+    const { error } = await supabaseClient.from('operaciones').update(cambios).eq('id', op.id);
+    if (error) { showToast('No se pudo guardar: ' + (error.message || 'error'), 'error'); return; }
+    closeHitoModal();
+    showToast('Hito guardado.', 'success');
+    await loadOperations();
+    await loadOperationDetail(op.id);
 }
 
 // ----------------------------------------------------------------------------
@@ -435,7 +618,7 @@ async function loadOperations() {
                 responsable:responsables!responsable_id(id, nombre),
                 naviera:navieras(id, nombre),
                 agente:agentes_carga(id, nombre),
-                pedidos:pedidos_sap(id, numero_ov, valor, facturas(id, numero_factura, valor_usd, fecha_factura, estado))
+                pedidos:pedidos_sap(id, numero_ov, valor, facturas(id, numero_factura, valor_usd, saldo_usd, fecha_factura, estado))
             `)
             .order('created_at', { ascending: false });
 
@@ -573,8 +756,8 @@ function renderOperationsTable() {
                     ${escapeHtml(op.etapa_actual_orden)}. ${escapeHtml(op.etapa_actual_nombre)}
                 </span>
             </td>
-            <td class="px-4 py-3.5">
-                ${getFacturacionBadge(estadoFact)}
+            <td class="px-2 py-3.5">
+                ${chipsHitos(op)}
             </td>
             <td class="px-4 py-3.5 text-sm">
                 <div class="flex items-center gap-1.5">
@@ -985,6 +1168,7 @@ function renderOperationDetailView(op) {
 
     // Renderizar Timeline de las 8 Etapas
     renderTimelineStepper(op);
+    renderHitosParalelos(op);
 
     // Renderizar Auditoría de Historial
     renderHistoryTable(op.historial || []);
@@ -1910,6 +2094,7 @@ async function loadDashboardMetrics() {
         renderNavierasAndAgentesMetrics(metricasOps);
         renderWorkloadSection(cargaResp, metricasOps);
         renderStagnantOperationsSection(metricasOps);
+        renderHitosAtrasadosSection();
         renderInvoicedUnshippedSection(facturadosSinDespachar);
 
     } catch (e) {
@@ -2204,6 +2389,31 @@ function renderStagnantOperationsSection(metricas) {
     }
     const boxSin = document.getElementById('dashSinActualizarBox');
     if (boxSin) boxSin.classList.toggle('hidden', sinActualizar.length === 0);
+    if (window.lucide) lucide.createIcons();
+}
+
+function renderHitosAtrasadosSection() {
+    const tbody = document.getElementById('hitosAtrasadosTableBody');
+    if (!tbody) return;
+    const filas = [];
+    (AppState.operations || []).forEach(op => {
+        if (op.estado !== 'activa') return;
+        const h = evaluarHitos(op);
+        ['estibas', 'booking', 'factura'].forEach(k => { if (h[k].estado === 'atrasado') filas.push({ op, k, h: h[k] }); });
+    });
+    const cnt = document.getElementById('hitosAtrasadosCount'); if (cnt) cnt.textContent = filas.length;
+    const aviso = document.getElementById('hitosAtrasadosAviso');
+    if (aviso) aviso.classList.toggle('hidden', hitosColumnasDisponibles());
+    tbody.innerHTML = filas.length === 0
+        ? `<tr><td colspan="5" class="text-center py-6 text-emerald-600 font-medium">✓ Ningún hito en paralelo atrasado.</td></tr>`
+        : filas.map(({ op, h }) => `
+            <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+                <td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(op.fp)}</td>
+                <td class="px-4 py-3 text-slate-700">${escapeHtml(op.cliente?.nombre || '')}</td>
+                <td class="px-4 py-3">${chipHito(h)}</td>
+                <td class="px-4 py-3 text-slate-600">${escapeHtml(h.detalle)}</td>
+                <td class="px-4 py-3 text-right"><button onclick="viewOperationDetail('${escapeJsAttr(op.id)}')" class="px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded">Gestionar</button></td>
+            </tr>`).join('');
     if (window.lucide) lucide.createIcons();
 }
 

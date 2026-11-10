@@ -110,7 +110,6 @@ const AppState = {
     dashboard: {
         countryFilter: '',
         incotermFilter: '',
-        stagnantDays: 5,
         charts: {}
     },
     databaseReady: true
@@ -129,6 +128,91 @@ const ETAPA_COLORS = {
     7: { bg: 'bg-teal-50', text: 'text-teal-700', border: 'border-teal-200', dot: 'bg-teal-600' },
     8: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', dot: 'bg-emerald-600' }
 };
+
+// ----------------------------------------------------------------------------
+// 3.1 UMBRALES DE ESTANCAMIENTO POR ETAPA (EDITABLE)
+// ----------------------------------------------------------------------------
+// Días calendario que una FP activa puede llevar en su etapa actual (desde la
+// fecha de la última etapa registrada) antes de marcarse como ATRASADA.
+// Base: historial real de etapas en Supabase (mediana / P90 por tramo, nov-2026),
+// redondeado con margen. Para ajustar una alerta, cambia solo el número aquí.
+const UMBRALES_ESTANCAMIENTO = {
+    diasPorEtapa: {
+        1: 7,   // Modulación final -> Pedido en SAP (OV). Histórico: casi siempre el mismo día.
+        2: 30,  // Pedido en SAP -> Entregado a CEDI (producción). Mediana 19 d, P90 41 d.
+        3: 14,  // Entregado a CEDI -> Despacho a puerto. Mediana 6 d, P90 14 d.
+        4: 5,   // Despacho a puerto -> Ingreso a puerto (tránsito terrestre). Mediana 2 d, P90 3 d.
+        5: 14,  // Ingreso a puerto -> Embarque (zarpe). Mediana 5 d, P90 14 d.
+        6: 21,  // Embarque -> Llegada a puerto destino (tránsito marítimo). Mediana 7 d, P90 12 d; margen para Guyana/Surinam.
+        7: 10,  // Llegada a puerto destino -> Bodega cliente. Mediana 8,5 d, máx. 9 d.
+        8: null // Última etapa: no genera alerta.
+    },
+    // A partir de estos días sin registrar nada, lo más probable es que la FP ya avanzó
+    // y el tracker no se actualizó: se muestra aparte, en gris, como "Sin actualizar".
+    diasSinActualizar: 60
+};
+
+function diasSinMovimiento(op) {
+    if (op && typeof op.dias_sin_movimiento === 'number') return Math.max(0, op.dias_sin_movimiento);
+    const ref = (op && (op.fecha_ultima_etapa || op.created_at)) || null;
+    if (!ref) return 0;
+    return Math.max(0, Math.floor((new Date() - new Date(ref)) / 86400000));
+}
+
+// Devuelve { nivel: 'ok' | 'atrasada' | 'sin_actualizar', dias, umbral }
+function evaluarEstancamiento(op) {
+    const dias = diasSinMovimiento(op);
+    const umbral = UMBRALES_ESTANCAMIENTO.diasPorEtapa[op && op.etapa_actual_orden];
+    if (!op || op.estado !== 'activa' || umbral == null || dias < umbral) return { nivel: 'ok', dias, umbral };
+    if (dias >= UMBRALES_ESTANCAMIENTO.diasSinActualizar) return { nivel: 'sin_actualizar', dias, umbral };
+    return { nivel: 'atrasada', dias, umbral };
+}
+
+function badgeEstancamiento(ev) {
+    if (ev.nivel === 'atrasada') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded border whitespace-nowrap bg-amber-50 text-amber-800 border-amber-200" title="Atrasada: supera el límite de ${ev.umbral} días para esta etapa">
+            <i data-lucide="clock" class="w-3 h-3"></i> ${ev.dias} d · límite ${ev.umbral}</span>`;
+    }
+    if (ev.nivel === 'sin_actualizar') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded border whitespace-nowrap bg-slate-100 text-slate-600 border-slate-200" title="Sin registros hace ${ev.dias} días: probablemente ya avanzó. Actualiza la etapa o cierra la FP.">
+            Sin actualizar · ${ev.dias} d</span>`;
+    }
+    return `<span class="text-xs text-slate-600 whitespace-nowrap">${ev.dias} días</span>`;
+}
+
+// ----------------------------------------------------------------------------
+// 3.2 ORDEN DE FP (MÁS NUEVA PRIMERO) Y ESCAPADO DE HTML
+// ----------------------------------------------------------------------------
+// "FP 2466-2467" -> numero 2466, sufijo 2467; "FP 2489-2" -> numero 2489, sufijo 2.
+function parseFp(fp) {
+    const m = String(fp || '').match(/(\d{3,})(?:\s*[-_/.]\s*(\d+))?/);
+    if (!m) return { numero: null, sufijo: 0 };
+    return { numero: parseInt(m[1], 10), sufijo: m[2] ? parseInt(m[2], 10) : 0 };
+}
+
+// Orden: primero las operaciones SIN FP (cotizaciones esperando consecutivo, más nuevas arriba),
+// luego las FP de la más nueva a la más antigua (número, después sufijo),
+// y al final cualquier registro con FP sin número reconocible.
+function compararOperaciones(a, b) {
+    const grupo = o => (!o.tiene_fp ? 0 : (parseFp(o.fp).numero == null ? 2 : 1));
+    const ga = grupo(a), gb = grupo(b);
+    if (ga !== gb) return ga - gb;
+    if (ga === 1) {
+        const pa = parseFp(a.fp), pb = parseFp(b.fp);
+        if (pa.numero !== pb.numero) return pb.numero - pa.numero;
+        if (pa.sufijo !== pb.sufijo) return pb.sufijo - pa.sufijo;
+    }
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
+}
+
+function escapeHtml(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
+// Para valores que van dentro de onclick="fn('...')"
+function escapeJsAttr(v) {
+    return escapeHtml(String(v === null || v === undefined ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+}
 
 // ----------------------------------------------------------------------------
 // 4. INICIALIZACIÓN
@@ -200,6 +284,10 @@ function switchTab(tabName) {
             btn.className = "flex items-center gap-2 px-4 py-2 font-medium text-sm rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition";
         }
     });
+
+    if (tabName === 'detail') {
+        mostrarDetalleVacio(!AppState.selectedOperationId);
+    }
 
     if (tabName === 'operations') {
         renderOperationsTable();
@@ -352,8 +440,7 @@ async function loadOperations() {
             .order('created_at', { ascending: false });
 
         if (error) throw error;
-        const fpNum = o => parseInt(String(o.fp || '').replace(/\D/g, ''), 10) || 0;
-        AppState.operations = (data || []).sort((a, b) => fpNum(b) - fpNum(a) || new Date(b.created_at) - new Date(a.created_at));
+        AppState.operations = (data || []).sort(compararOperaciones);
         renderOperationsTable();
         updateGlobalCounters();
     } catch (e) {
@@ -449,10 +536,8 @@ function renderOperationsTable() {
         const tr = document.createElement('tr');
         tr.className = "hover:bg-slate-50 transition border-b border-slate-100 cursor-pointer";
         
-        // Calcular días sin movimiento
-        const lastDate = op.fecha_ultima_etapa ? new Date(op.fecha_ultima_etapa) : new Date(op.created_at);
-        const diffDays = Math.max(0, Math.floor((today - lastDate) / (1000 * 60 * 60 * 24)));
-        const isStagnant = op.estado === 'activa' && diffDays >= AppState.dashboard.stagnantDays;
+        // Días sin movimiento vs. límite de la etapa (UMBRALES_ESTANCAMIENTO)
+        const estanc = evaluarEstancamiento(op);
 
         // Estilo de Etapa
         const etapaCfg = ETAPA_COLORS[op.etapa_actual_orden] || ETAPA_COLORS[1];
@@ -466,26 +551,26 @@ function renderOperationsTable() {
             <td class="px-4 py-3.5 font-semibold text-slate-900">
                 <div class="flex items-center gap-1.5">
                     ${!op.tiene_fp ? '<span class="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-800 rounded font-medium">Sin FP</span>' : ''}
-                    <span>${op.fp}</span>
+                    <span>${escapeHtml(op.fp)}</span>
                 </div>
             </td>
             <td class="px-4 py-3.5">
-                <div class="font-medium text-slate-800">${op.cliente?.nombre || 'N/A'}</div>
-                <div class="text-xs text-slate-500">${op.pais_destino}</div>
+                <div class="font-medium text-slate-800">${escapeHtml(op.cliente?.nombre || 'N/A')}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(op.pais_destino)}</div>
             </td>
             <td class="px-4 py-3.5">
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-800">
-                    ${op.modalidad}
+                    ${escapeHtml(op.modalidad)}
                 </span>
-                <span class="text-xs text-slate-500 ml-1">(${op.incoterm})</span>
+                <span class="text-xs text-slate-500 ml-1">(${escapeHtml(op.incoterm)})</span>
             </td>
             <td class="px-4 py-3.5 text-sm text-slate-600 font-mono text-xs">
-                ${op.contenedor || '<span class="text-slate-400">Sin asignar</span>'}
+                ${op.contenedor ? escapeHtml(op.contenedor) : '<span class="text-slate-400">Sin asignar</span>'}
             </td>
             <td class="px-4 py-3.5">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${etapaCfg.bg} ${etapaCfg.text} border ${etapaCfg.border}">
                     <span class="w-1.5 h-1.5 rounded-full ${etapaCfg.dot}"></span>
-                    ${op.etapa_actual_orden}. ${op.etapa_actual_nombre}
+                    ${escapeHtml(op.etapa_actual_orden)}. ${escapeHtml(op.etapa_actual_nombre)}
                 </span>
             </td>
             <td class="px-4 py-3.5">
@@ -493,13 +578,7 @@ function renderOperationsTable() {
             </td>
             <td class="px-4 py-3.5 text-sm">
                 <div class="flex items-center gap-1.5">
-                    ${isStagnant ? `
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-bold rounded bg-rose-100 text-rose-700 animate-pulse" title="Alerta: Operación estancada">
-                            <i data-lucide="alert-triangle" class="w-3 h-3"></i> ${diffDays}d
-                        </span>
-                    ` : `
-                        <span class="text-xs text-slate-600">${diffDays} días</span>
-                    `}
+                    ${badgeEstancamiento(estanc)}
                 </div>
             </td>
             <td class="px-4 py-3.5 text-sm text-slate-700">
@@ -507,7 +586,7 @@ function renderOperationsTable() {
                 ${totalSap > 0 ? `<div class="text-xs text-slate-500">$${totalSap.toLocaleString('es-CO', { minimumFractionDigits: 0 })} USD</div>` : ''}
             </td>
             <td class="px-4 py-3.5 text-right">
-                <button onclick="viewOperationDetail('${op.id}')" class="px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition inline-flex items-center gap-1">
+                <button onclick="viewOperationDetail('${escapeJsAttr(op.id)}')" class="px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition inline-flex items-center gap-1">
                     Ver Detalle <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
                 </button>
             </td>
@@ -600,24 +679,23 @@ function updateGlobalCounters() {
     const activas = ops.filter(o => o.estado === 'activa').length;
     const cerradas = ops.filter(o => o.estado === 'cerrada').length;
     
-    const today = new Date();
-    const estancadas = ops.filter(o => {
-        if (o.estado !== 'activa') return false;
-        const last = o.fecha_ultima_etapa ? new Date(o.fecha_ultima_etapa) : new Date(o.created_at);
-        const days = Math.floor((today - last) / (1000 * 60 * 60 * 24));
-        return days >= AppState.dashboard.stagnantDays;
-    }).length;
+    const evals = ops.map(evaluarEstancamiento);
+    const estancadas = evals.filter(e => e.nivel === 'atrasada').length;
+    const sinActualizar = evals.filter(e => e.nivel === 'sin_actualizar').length;
 
     const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
     setTxt('statTotalOps', total);
     setTxt('statActivas', activas);
     setTxt('statCerradas', cerradas);
     setTxt('statEstancadas', estancadas);
+    setTxt('statSinActualizar', sinActualizar);
+    const boxSinAct = document.getElementById('statSinActualizarBadge');
+    if (boxSinAct) boxSinAct.classList.toggle('hidden', sinActualizar === 0);
 
     const badgeEstancadas = document.getElementById('statEstancadasBadge');
     if (badgeEstancadas) {
         if (estancadas > 0) {
-            badgeEstancadas.className = "flex items-center gap-1.5 px-3 py-1 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold animate-pulse";
+            badgeEstancadas.className = "flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold";
         } else {
             badgeEstancadas.className = "flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold";
         }
@@ -784,6 +862,38 @@ async function handleCreateOperation(e) {
 // ----------------------------------------------------------------------------
 // 8. PANTALLA: DETALLE DE OPERACIÓN & STEPPER DE 8 ETAPAS
 // ----------------------------------------------------------------------------
+// Estado vacío del Detalle: sin FP seleccionada no se muestra la ficha (evita "FP-XXXX / Cargando...").
+function mostrarDetalleVacio(vacio) {
+    const empty = document.getElementById('detailEmptyState');
+    const content = document.getElementById('detailContent');
+    if (empty) empty.classList.toggle('hidden', !vacio);
+    if (content) content.classList.toggle('hidden', !!vacio);
+    if (vacio) {
+        const list = document.getElementById('detailFpOptions');
+        if (list) {
+            list.innerHTML = AppState.operations
+                .map(o => `<option value="${escapeHtml(o.fp)}">${escapeHtml(o.cliente?.nombre || '')}</option>`).join('');
+        }
+        const inp = document.getElementById('detailFpSearch');
+        if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 0); }
+        const msg = document.getElementById('detailFpSearchMsg');
+        if (msg) msg.classList.add('hidden');
+    }
+}
+
+function abrirFpDesdeDetalleVacio(ev) {
+    if (ev) ev.preventDefault();
+    const inp = document.getElementById('detailFpSearch');
+    const q = String(inp?.value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!q) return;
+    const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const op = AppState.operations.find(o => norm(o.fp) === q)
+        || AppState.operations.find(o => norm(o.fp).replace(/^fp\s*/, '') === q.replace(/^fp\s*/, ''));
+    if (op) { viewOperationDetail(op.id); return; }
+    const msg = document.getElementById('detailFpSearchMsg');
+    if (msg) { msg.textContent = `No encontré la FP "${inp.value.trim()}". Revisa el número o búscala en Operaciones.`; msg.classList.remove('hidden'); }
+}
+
 async function viewOperationDetail(operationId) {
     AppState.selectedOperationId = operationId;
     switchTab('detail');
@@ -950,13 +1060,13 @@ function renderTimelineStepper(op) {
                         ${isCompleted ? 'Completada' : isCurrent ? 'Actual' : isNext ? 'Siguiente' : 'Pendiente'}
                     </span>
                 </div>
-                <h4 class="text-xs font-bold text-slate-800 leading-snug line-clamp-2">${etapa.nombre}</h4>
+                <h4 class="text-xs font-bold text-slate-800 leading-snug line-clamp-2">${escapeHtml(etapa.nombre)}</h4>
             </div>
 
             <div class="mt-3 pt-2 border-t border-slate-200/60 text-[11px]">
                 ${regInfo ? `
-                    <div class="text-slate-700 font-medium">${regInfo.fecha}</div>
-                    <div class="text-[10px] text-slate-500 truncate">${ord === 2 ? 'Vía Orden de Venta (OV)' : `Por: ${regInfo.responsable?.nombre || 'COMEX'}`}</div>
+                    <div class="text-slate-700 font-medium">${escapeHtml(regInfo.fecha)}</div>
+                    <div class="text-[10px] text-slate-500 truncate">${ord === 2 ? 'Vía Orden de Venta (OV)' : `Por: ${escapeHtml(regInfo.responsable?.nombre || 'COMEX')}`}</div>
                     ${ord !== 2 ? `
                         <button onclick="openCorrectStageModal(${ord}, '${etapa.nombre}', '${regInfo.fecha}', '${regInfo.id}')" class="mt-2 text-[10px] font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition flex items-center gap-1 w-full justify-center">
                             <i data-lucide="edit-3" class="w-3 h-3"></i> Corregir fecha
@@ -1032,17 +1142,17 @@ function renderHistoryTable(historial) {
             </td>
             <td class="px-4 py-2.5">
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold ${cfg.bg} ${cfg.text}">
-                    ${h.etapa?.orden}. ${h.etapa?.nombre}
+                    ${escapeHtml(h.etapa?.orden)}. ${escapeHtml(h.etapa?.nombre)}
                 </span>
             </td>
             <td class="px-4 py-2.5 font-semibold text-slate-800">
-                ${h.fecha}
+                ${escapeHtml(h.fecha)}
             </td>
             <td class="px-4 py-2.5 text-slate-700">
-                ${h.responsable?.nombre || 'N/A'}
+                ${escapeHtml(h.responsable?.nombre || 'N/A')}
             </td>
-            <td class="px-4 py-2.5 text-slate-600 max-w-xs truncate" title="${h.observaciones || ''}">
-                ${h.observaciones || '<span class="text-slate-400 italic">Sin observaciones</span>'}
+            <td class="px-4 py-2.5 text-slate-600 max-w-xs truncate" title="${escapeHtml(h.observaciones || '')}">
+                ${h.observaciones ? escapeHtml(h.observaciones) : '<span class="text-slate-400 italic">Sin observaciones</span>'}
             </td>
         `;
         tbody.appendChild(tr);
@@ -1080,15 +1190,15 @@ function renderOvSection(pedidos) {
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
-                    <span class="font-mono font-black text-sm text-slate-900 tracking-tight">OV: ${numOv}</span>
-                    <span class="text-[11px] text-slate-500 font-medium">Ingreso SAP: <strong class="text-slate-700">${p.fecha_ingreso_sap || '-'}</strong></span>
+                    <span class="font-mono font-black text-sm text-slate-900 tracking-tight">OV: ${escapeHtml(numOv)}</span>
+                    <span class="text-[11px] text-slate-500 font-medium">Ingreso SAP: <strong class="text-slate-700">${escapeHtml(p.fecha_ingreso_sap || '-')}</strong></span>
                 </div>
-                <button onclick="openAddFacturaModal('${p.id}', '${numOv}')" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                <button onclick="openAddFacturaModal('${escapeJsAttr(p.id)}', '${escapeJsAttr(numOv)}')" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition flex items-center gap-1">
                     <i data-lucide="plus" class="w-3 h-3"></i> Factura
                 </button>
             </div>
 
-            ${p.observaciones ? `<p class="text-xs text-slate-600 italic bg-white/70 p-2 rounded-lg border border-slate-100">${p.observaciones}</p>` : ''}
+            ${p.observaciones ? `<p class="text-xs text-slate-600 italic bg-white/70 p-2 rounded-lg border border-slate-100">${escapeHtml(p.observaciones)}</p>` : ''}
 
             <!-- Facturas vinculadas a esta OV -->
             <div class="pt-2 border-t border-slate-200/60 space-y-1.5">
@@ -1106,11 +1216,11 @@ function renderOvSection(pedidos) {
                             return `
                             <div class="flex items-center justify-between px-2.5 py-1.5 ${anulada ? 'bg-slate-100 opacity-60' : 'bg-white'} border border-slate-200/80 rounded-lg text-xs shadow-xs"${anulada ? ' title="Anulada por nota crédito: no cuenta para el proceso logístico"' : ''}>
                                 <div>
-                                    <span class="font-mono font-bold ${anulada ? 'text-slate-400' : 'text-slate-800'}"${tachado}>${f.numero_factura}</span>
+                                    <span class="font-mono font-bold ${anulada ? 'text-slate-400' : 'text-slate-800'}"${tachado}>${escapeHtml(f.numero_factura)}</span>
                                     ${f.valor_usd != null ? `<span class="ml-1 text-[11px] font-semibold ${anulada ? 'text-slate-400' : 'text-emerald-700'}"${tachado}>$${parseFloat(f.valor_usd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD</span>` : ''}
                                     ${anulada ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Anulada (NC)</span>` : ''}
                                 </div>
-                                <span class="text-[10px] text-slate-500 font-medium"${tachado}>${f.fecha_factura}</span>
+                                <span class="text-[10px] text-slate-500 font-medium"${tachado}>${escapeHtml(f.fecha_factura)}</span>
                             </div>
                         `;
                         }).join('')}
@@ -1971,7 +2081,7 @@ function renderWorkloadSection(cargaResp, metricas) {
             card.innerHTML = `
                 <div>
                     <div class="flex items-center justify-between mb-2">
-                        <h4 class="font-bold text-slate-800 text-base">${r.responsable_nombre}</h4>
+                        <h4 class="font-bold text-slate-800 text-base">${escapeHtml(r.responsable_nombre)}</h4>
                         <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${r.operaciones_activas > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-500'}">
                             ${r.operaciones_activas} activas
                         </span>
@@ -2030,52 +2140,71 @@ function renderWorkloadSection(cargaResp, metricas) {
 }
 
 function renderStagnantOperationsSection(metricas) {
-    const slider = document.getElementById('dashStagnantSlider');
-    const display = document.getElementById('dashStagnantDaysDisplay');
     const tbody = document.getElementById('stagnantOpsTableBody');
     if (!tbody) return;
 
-    const threshold = parseInt(slider?.value || AppState.dashboard.stagnantDays);
-    AppState.dashboard.stagnantDays = threshold;
-    if (display) display.textContent = `${threshold} días`;
-
-    const stagnant = metricas.filter(m => m.estado === 'activa' && m.dias_sin_movimiento >= threshold)
-        .sort((a, b) => b.dias_sin_movimiento - a.dias_sin_movimiento);
-
-    tbody.innerHTML = '';
-    const alertCount = document.getElementById('dashStagnantCount');
-    if (alertCount) alertCount.textContent = stagnant.length;
-
-    if (stagnant.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-emerald-600 font-medium">✓ No hay operaciones activas estancadas con más de ${threshold} días sin movimiento.</td></tr>`;
-        return;
+    // Leyenda con los límites vigentes por etapa
+    const leyenda = document.getElementById('dashStagnantLegend');
+    if (leyenda) {
+        const nombres = {};
+        (AppState.catalogs.etapas || []).forEach(e => { nombres[e.orden] = e.nombre; });
+        leyenda.innerHTML = Object.entries(UMBRALES_ESTANCAMIENTO.diasPorEtapa)
+            .filter(([, d]) => d != null)
+            .map(([o, d]) => `<span class="inline-flex items-center px-2 py-0.5 rounded border bg-slate-50 text-slate-600 border-slate-200">${escapeHtml(o)}. ${escapeHtml(nombres[o] || 'Etapa ' + o)}: <strong class="ml-1 text-slate-800">${d} d</strong></span>`)
+            .join('');
     }
 
-    stagnant.forEach(op => {
+    const conEval = (metricas || []).map(m => ({ m, ev: evaluarEstancamiento(m) }));
+    const porExceso = (a, b) => (b.ev.dias - b.ev.umbral) - (a.ev.dias - a.ev.umbral);
+    const atrasadas = conEval.filter(x => x.ev.nivel === 'atrasada').sort(porExceso);
+    const sinActualizar = conEval.filter(x => x.ev.nivel === 'sin_actualizar').sort(porExceso);
+
+    const alertCount = document.getElementById('dashStagnantCount');
+    if (alertCount) alertCount.textContent = atrasadas.length;
+    const sinActCount = document.getElementById('dashSinActualizarCount');
+    if (sinActCount) sinActCount.textContent = sinActualizar.length;
+
+    const fila = ({ m, ev }) => {
         const tr = document.createElement('tr');
         tr.className = "border-b border-slate-100 hover:bg-slate-50 text-xs";
         tr.innerHTML = `
-            <td class="px-4 py-3 font-bold text-slate-800">${op.fp}</td>
-            <td class="px-4 py-3 text-slate-700">${op.pais_destino}</td>
+            <td class="px-4 py-3 font-bold text-slate-800">${escapeHtml(m.fp)}</td>
+            <td class="px-4 py-3 text-slate-700">${escapeHtml(m.pais_destino)}</td>
             <td class="px-4 py-3">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                    ${op.etapa_actual_orden}. ${op.etapa_actual_nombre}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">
+                    ${escapeHtml(m.etapa_actual_orden)}. ${escapeHtml(m.etapa_actual_nombre)}
                 </span>
             </td>
-            <td class="px-4 py-3 font-semibold text-slate-800">${op.responsable_nombre || 'N/A'}</td>
-            <td class="px-4 py-3">
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-extrabold bg-rose-100 text-rose-700">
-                    ${op.dias_sin_movimiento} días sin avance
-                </span>
-            </td>
+            <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(m.responsable_nombre || 'N/A')}</td>
+            <td class="px-4 py-3">${badgeEstancamiento(ev)}</td>
             <td class="px-4 py-3 text-right">
-                <button onclick="viewOperationDetail('${op.operacion_id}')" class="px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded transition">
+                <button onclick="viewOperationDetail('${escapeJsAttr(m.operacion_id)}')" class="px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded transition">
                     Gestionar
                 </button>
             </td>
         `;
-        tbody.appendChild(tr);
-    });
+        return tr;
+    };
+
+    tbody.innerHTML = '';
+    if (atrasadas.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-emerald-600 font-medium">✓ Ninguna FP activa supera el límite de su etapa.</td></tr>`;
+    } else {
+        atrasadas.forEach(x => tbody.appendChild(fila(x)));
+    }
+
+    const tbodySin = document.getElementById('sinActualizarOpsTableBody');
+    if (tbodySin) {
+        tbodySin.innerHTML = '';
+        if (sinActualizar.length === 0) {
+            tbodySin.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-slate-500">No hay FP sin actualizar.</td></tr>`;
+        } else {
+            sinActualizar.forEach(x => tbodySin.appendChild(fila(x)));
+        }
+    }
+    const boxSin = document.getElementById('dashSinActualizarBox');
+    if (boxSin) boxSin.classList.toggle('hidden', sinActualizar.length === 0);
+    if (window.lucide) lucide.createIcons();
 }
 
 // ============================================================================
@@ -2114,17 +2243,17 @@ function renderInvoicedUnshippedSection(reporte) {
         const dias = parseInt(r.dias_facturado_sin_despachar) || 0;
         let badgeColor = "bg-blue-50 text-blue-700 border-blue-200";
         if (dias > 15) {
-            badgeColor = "bg-rose-100 text-rose-800 border-rose-300 font-extrabold animate-pulse";
+            badgeColor = "bg-rose-100 text-rose-800 border-rose-300 font-bold";
         } else if (dias > 7) {
             badgeColor = "bg-amber-100 text-amber-800 border-amber-300 font-bold";
         }
 
         tr.innerHTML = `
-            <td class="px-4 py-2.5 font-mono font-bold text-blue-600 hover:underline">${r.fp}</td>
-            <td class="px-4 py-2.5 font-medium text-slate-800">${r.cliente}</td>
-            <td class="px-4 py-2.5 font-mono font-semibold text-slate-700">OV: ${r.numero_ov}</td>
-            <td class="px-4 py-2.5 text-slate-500">${r.fecha_ingreso_sap || '-'}</td>
-            <td class="px-4 py-2.5 text-slate-700 font-medium">${r.fecha_primera_factura || '-'}</td>
+            <td class="px-4 py-2.5 font-mono font-bold text-blue-600 hover:underline">${escapeHtml(r.fp)}</td>
+            <td class="px-4 py-2.5 font-medium text-slate-800">${escapeHtml(r.cliente)}</td>
+            <td class="px-4 py-2.5 font-mono font-semibold text-slate-700">OV: ${escapeHtml(r.numero_ov)}</td>
+            <td class="px-4 py-2.5 text-slate-500">${escapeHtml(r.fecha_ingreso_sap || '-')}</td>
+            <td class="px-4 py-2.5 text-slate-700 font-medium">${escapeHtml(r.fecha_primera_factura || '-')}</td>
             <td class="px-4 py-2.5 text-center">
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                     ${r.cantidad_facturas} fact.

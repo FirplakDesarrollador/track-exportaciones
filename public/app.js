@@ -22,7 +22,7 @@ function showLogin(msg) {
 function hideLogin(email) {
     $id('loginOverlay').classList.add('hidden');
     $id('loginMsg').textContent = ''; $id('loginMsg').classList.add('hidden');
-    if (email) { $id('userEmail').textContent = email; $id('userBox').classList.remove('hidden'); $id('userBox').classList.add('flex'); }
+    if (email) { $id('userEmail').textContent = email; const bl = $id('btnLogout'); if (bl) { bl.title = `Sesión: ${email}`; bl.setAttribute('aria-label', `Cerrar sesión (${email})`); } $id('userBox').classList.remove('hidden'); $id('userBox').classList.add('flex'); }
 }
 // Usa el nombre del responsable a partir del correo (catalina.white@... -> Catalina).
 // Con un correo que no corresponde a un responsable (p. ej. el usuario compartido) no cambia nada:

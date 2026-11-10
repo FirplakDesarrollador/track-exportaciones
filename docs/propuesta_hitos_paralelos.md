@@ -1,6 +1,6 @@
 # Propuesta B · Hitos en paralelo: estibas, booking y factura/cartera
 
-Estado: **PROPUESTA**. Nada aplicado en Supabase. Rama local `mejoras-ui-etapas` (sobre `mejoras-ui-orden-alertas`).
+Estado: **APROBADA** por Catalina el 10/11/2026 (15:10 hora Bogotá). Booking confirmado antes de la etapa 3 (cargue en CEDI). Factura pagada cuando sale de la lista abierta de cartera. Carga inicial de las 12 FP de estibas de la rutina KPI.
 
 ## 1. Dónde encaja cada uno
 
@@ -17,7 +17,7 @@ El **zarpe** ya es la etapa 6 (Embarque) y el script sin tokens ya lo registra d
 
 ## 2. Modelo de datos (mínimo)
 
-- **Factura/cartera: sin cambios.** Ya existe `facturas` (número, valor_usd, saldo_usd, fuente `cartera_sap`, fecha_actualizacion_fuente) y la llena `scripts/actualizar_tracker/cartera.py`. Hoy: 66 facturas, 49 con saldo de cartera.
+- **Factura/cartera:** se reutilizan las columnas existentes. Se agrega `fecha_pago` (date). Cuando una factura con fuente `cartera_sap` deja de aparecer en la lista abierta de REVISION CARTERA EXTERIOR, se pone `fecha_pago` y `saldo_usd = 0`, y el `estado` sigue en `vigente` (sigue contando para el proceso logístico).
 - **Booking:** se reutilizan `naviera_id`, `motonave_viaje`, `contenedor`, `documento_transporte` (BL) y `fecha_programada_despacho`. Se agregan `booking_numero`, `booking_confirmado_at`, `booking_etd`, `booking_cutoff_at` (opcional) y `booking_fuente`.
 - **Estibas:** hoy solo viven en `estado.json` de la rutina KPI. Se agregan `estibas_requeridas`, `estibas_inicio_at`, `estibas_vence_at`, `estibas_pedidas_at` y `estibas_fuente`.
 - Archivo: `supabase/migrations/20261110_hitos_paralelos.sql` (solo `add column if not exists`, nullable, con reversión).

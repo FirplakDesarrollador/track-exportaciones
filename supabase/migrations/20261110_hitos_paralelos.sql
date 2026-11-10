@@ -1,4 +1,4 @@
--- 20261110_hitos_paralelos.sql — PROPUESTA, NO APLICADA.
+-- 20261110_hitos_paralelos.sql — Aprobada por Catalina el 10/11/2026 (15:10 Bogotá).
 -- Hitos en paralelo de COMEX Track Exportaciones: estibas y booking.
 -- La factura y la cartera NO necesitan columnas nuevas: ya viven en public.facturas
 -- (numero_factura, valor_usd, saldo_usd, fuente = 'cartera_sap', fecha_actualizacion_fuente).
@@ -18,7 +18,7 @@ alter table public.operaciones
   add column if not exists estibas_vence_at    timestamptz,  -- inicio + 7 días hábiles Colombia (con festivos), lo calcula quien escribe
   add column if not exists estibas_pedidas_at  timestamptz,  -- primer correo "PEDIDO DE ESTIBAS" a Focolsa que incluye la FP
   add column if not exists estibas_fuente      text,         -- 'correo:<internetMessageId>' | 'rutina_kpi' | 'manual:<persona>'
-  -- BOOKING (D-28 a D-21 del zarpe, antes del cargue en CEDI)
+  -- BOOKING (D-28 a D-21 del zarpe). Debe estar confirmado ANTES de la etapa 3 (cargue en CEDI).
   add column if not exists booking_numero         text,
   add column if not exists booking_confirmado_at  timestamptz,  -- correo de confirmación de la naviera / agente
   add column if not exists booking_etd            date,         -- zarpe planeado según el booking
@@ -30,6 +30,15 @@ comment on column public.operaciones.estibas_vence_at   is 'Vencimiento del plaz
 comment on column public.operaciones.estibas_pedidas_at is 'Cumplimiento: primer correo PEDIDO DE ESTIBAS a Focolsa con la FP.';
 comment on column public.operaciones.booking_numero     is 'Número de booking confirmado por la naviera o el agente de carga.';
 comment on column public.operaciones.booking_etd        is 'ETD (zarpe planeado) del booking. El zarpe real es la etapa 6.';
+
+-- FACTURA PAGADA (REVISION CARTERA EXTERIOR, hoja SQL, estado Abierto).
+-- Si una factura que ya estaba en public.facturas (fuente cartera_sap) deja de aparecer
+-- en la lista abierta, se marca pagada: fecha_pago + saldo_usd = 0.
+-- El estado permanece 'vigente' para que siga contando en el proceso logístico y en
+-- v_pedidos_facturados_sin_despachar. No se agrega el valor 'pagada' al check de estado.
+alter table public.facturas
+  add column if not exists fecha_pago date;
+comment on column public.facturas.fecha_pago is 'Fecha en que la factura salió de la lista abierta de REVISION CARTERA EXTERIOR (pagada). El estado sigue vigente.';
 
 -- Coherencia mínima
 alter table public.operaciones drop constraint if exists operaciones_estibas_fechas_chk;
@@ -57,3 +66,4 @@ commit;
 --     drop column if exists estibas_fuente,    drop column if exists booking_numero,
 --     drop column if exists booking_confirmado_at, drop column if exists booking_etd,
 --     drop column if exists booking_cutoff_at, drop column if exists booking_fuente;
+--   alter table public.facturas drop column if exists fecha_pago;

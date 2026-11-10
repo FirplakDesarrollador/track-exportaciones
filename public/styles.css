@@ -53,3 +53,13 @@ body {
 
 /* Legibilidad (fase C): placeholders con contraste AA (#64748b sobre blanco = 4,8:1) */
 input::placeholder, textarea::placeholder { color: #64748b; opacity: 1; }
+
+/* Fase D (UI UX Pro Max) */
+/* Foco visible para teclado en botones, enlaces y elementos con tabindex (no aparece al hacer clic). */
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible, summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+/* La cabecera fija no tapa el elemento enfocado al tabular. */
+html { scroll-padding-top: 9rem; }
+/* Respeta "reducir movimiento" del sistema operativo. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

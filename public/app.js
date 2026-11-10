@@ -348,7 +348,7 @@ function renderHitosParalelos(op) {
             <div class="hidden lg:flex lg:col-span-3 items-center text-xs text-slate-500">${escapeHtml(c.ventana)}. ${escapeHtml(c.regla)}</div>
         </div>`;
     }).join('') + (conColumnas ? '' : `<p class="text-xs text-slate-500">Estibas y booking se activan cuando se aplique la migración de hitos en Supabase. La factura ya usa los datos actuales.</p>`);
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function openHitoModal(tipo) {
@@ -423,7 +423,7 @@ function escapeJsAttr(v) {
 // 4. INICIALIZACIÓN
 // ----------------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
     initAuth();
 });
 
@@ -502,7 +502,7 @@ function switchTab(tabName) {
         resetNewOperationForm();
     }
     
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 // ----------------------------------------------------------------------------
@@ -731,7 +731,7 @@ function renderOperationsTable() {
                 </td>
             </tr>
         `;
-        if (window.lucide) lucide.createIcons();
+        if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
         return;
     }
 
@@ -806,7 +806,7 @@ function renderOperationsTable() {
         tbody.appendChild(tr);
     });
 
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function filterOperations(ops) {
@@ -1201,7 +1201,7 @@ function renderOperationDetailView(op) {
     // Renderizar Tarjeta Cotización MAC (si aplica)
     renderCotizacionCard(op);
 
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function renderTimelineStepper(op) {
@@ -1380,7 +1380,7 @@ function renderOvSection(pedidos) {
                 </button>
             </div>
         `;
-        if (window.lucide) lucide.createIcons();
+        if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
         return;
     }
 
@@ -1440,7 +1440,7 @@ function renderOvSection(pedidos) {
         container.appendChild(card);
     });
 
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function renderCotizacionCard(op) {
@@ -1583,7 +1583,7 @@ function openAddOvModal() {
     if (notesInput) notesInput.value = '';
     const modal = document.getElementById('modalAddOv');
     if (modal) modal.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function closeAddOvModal() {
@@ -1659,7 +1659,7 @@ function openAddFacturaModal(pedidoSapId, numeroOv) {
 
     const modal = document.getElementById('modalAddFactura');
     if (modal) modal.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function closeAddFacturaModal() {
@@ -1768,7 +1768,7 @@ function openCorrectStageModal(etapaOrden, etapaNombre, fechaActual, historialId
 
     const modal = document.getElementById('modalCorrectStage');
     if (modal) modal.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function closeCorrectStageModal() {
@@ -1852,7 +1852,7 @@ function openDeleteOperationModal() {
     if (badge) badge.textContent = AppState.selectedOperation.fp || 'Sin FP';
     const modal = document.getElementById('modalDeleteOperation');
     if (modal) modal.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function closeDeleteOperationModal() {
@@ -1989,7 +1989,7 @@ function openEditOperationModal() {
 
     const modal = document.getElementById('modalEditOperation');
     if (modal) modal.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function closeEditOperationModal() {
@@ -2238,17 +2238,19 @@ function renderNavierasAndAgentesMetrics(metricas) {
     const navLabels = Object.keys(navieraMap);
     const navAvgData = navLabels.map(l => calculateStats(navieraMap[l]).avg || 0);
 
+    if (navLabels.length === 0) mostrarGraficoVacio('chartNavieras', 'Sin tránsitos registrados para este filtro.');
+    else { const o = ordenarDesc(navLabels, navAvgData);
     renderChart('chartNavieras', 'bar', {
-        labels: navLabels.length > 0 ? navLabels : ['Sin datos'],
+        labels: o.labels,
         datasets: [{
             label: 'Días promedio de tránsito',
-            data: navAvgData.length > 0 ? navAvgData : [0],
+            data: o.data,
             backgroundColor: 'rgba(59, 130, 246, 0.7)',
             borderColor: 'rgb(59, 130, 246)',
             borderWidth: 1,
             borderRadius: 6
         }]
-    }, { indexAxis: 'y' });
+    }, { indexAxis: 'y' }); }
 
     // 2. Gestión portuaria por agente de carga (lt_gestion_portuaria)
     const agenteMap = {};
@@ -2262,17 +2264,19 @@ function renderNavierasAndAgentesMetrics(metricas) {
     const agLabels = Object.keys(agenteMap);
     const agAvgData = agLabels.map(l => calculateStats(agenteMap[l]).avg || 0);
 
+    if (agLabels.length === 0) mostrarGraficoVacio('chartAgentes', 'Sin tiempos en puerto registrados para este filtro.');
+    else { const o = ordenarDesc(agLabels, agAvgData);
     renderChart('chartAgentes', 'bar', {
-        labels: agLabels.length > 0 ? agLabels : ['Sin datos'],
+        labels: o.labels,
         datasets: [{
             label: 'Días promedio en puerto',
-            data: agAvgData.length > 0 ? agAvgData : [0],
+            data: o.data,
             backgroundColor: 'rgba(16, 185, 129, 0.7)',
             borderColor: 'rgb(16, 185, 129)',
             borderWidth: 1,
             borderRadius: 6
         }]
-    }, { indexAxis: 'y' });
+    }, { indexAxis: 'y' }); }
 }
 
 function renderWorkloadSection(cargaResp, metricas) {
@@ -2306,7 +2310,7 @@ function renderWorkloadSection(cargaResp, metricas) {
                 </div>
                 <div class="mt-4 pt-3 border-t border-slate-100">
                     <span class="text-xs text-slate-500 block">Promedio entre etapas:</span>
-                    <span class="text-lg font-extrabold text-blue-600">${r.promedio_dias_entre_etapas} días</span>
+                    <span class="text-lg font-extrabold text-blue-600">${fmtNum(r.promedio_dias_entre_etapas)} días</span>
                 </div>
             `;
             container.appendChild(card);
@@ -2314,7 +2318,10 @@ function renderWorkloadSection(cargaResp, metricas) {
     }
 
     // Gráfico de operaciones por etapa y responsable
-    const responsables = AppState.catalogs.responsables;
+    // Si el catálogo de responsables no cargó, se usan los responsables presentes en las métricas.
+    const responsables = (AppState.catalogs.responsables && AppState.catalogs.responsables.length)
+        ? AppState.catalogs.responsables
+        : [...new Set(metricas.map(m => m.responsable_nombre).filter(Boolean))].map(nombre => ({ nombre }));
     const etapas = AppState.catalogs.etapas;
 
     const datasets = responsables.map((resp, idx) => {
@@ -2335,8 +2342,9 @@ function renderWorkloadSection(cargaResp, metricas) {
         };
     });
 
+    if (!datasets.some(d => d.data.some(v => v > 0))) { mostrarGraficoVacio('chartStagesByResp', 'No hay FP activas para este filtro.'); return; }
     renderChart('chartStagesByResp', 'bar', {
-        labels: etapas.map(e => `${e.orden}. ${e.nombre.split(' ')[0]}`),
+        labels: etapas.map(e => `${e.orden}. ${({1:'Modulación',2:'Pedido SAP',3:'CEDI',4:'Despacho',5:'Ingreso puerto',6:'Embarque',7:'Llegada puerto',8:'Bodega cliente'})[e.orden] || e.nombre}`),
         datasets: datasets
     }, {
         scales: {
@@ -2411,7 +2419,7 @@ function renderStagnantOperationsSection(metricas) {
     }
     const boxSin = document.getElementById('dashSinActualizarBox');
     if (boxSin) boxSin.classList.toggle('hidden', sinActualizar.length === 0);
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 function renderHitosAtrasadosSection() {
@@ -2436,7 +2444,7 @@ function renderHitosAtrasadosSection() {
                 <td class="px-4 py-3 text-slate-600">${escapeHtml(h.detalle)}</td>
                 <td class="px-4 py-3 text-right"><button onclick="viewOperationDetail('${escapeJsAttr(op.id)}')" class="px-2.5 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50 rounded">Gestionar</button></td>
             </tr>`).join('');
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 // ============================================================================
@@ -2464,7 +2472,7 @@ function renderInvoicedUnshippedSection(reporte) {
                 </td>
             </tr>
         `;
-        if (window.lucide) lucide.createIcons();
+        if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
         return;
     }
 
@@ -2508,12 +2516,39 @@ function renderInvoicedUnshippedSection(reporte) {
         tbody.appendChild(tr);
     });
 
-    if (window.lucide) lucide.createIcons();
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
+}
+
+// Texto alternativo y estado vacío de los gráficos (UI UX Pro Max: alt text de gráficos, empty states).
+function resumenGrafico(data, unidad = 'días') {
+    const ds = data.datasets || [];
+    if (ds.length !== 1) return '';
+    return data.labels.map((l, i) => `${l}: ${fmtNum(ds[0].data[i])} ${unidad}`).join('; ');
+}
+function mostrarGraficoVacio(canvasId, mensaje) {
+    const ctx = document.getElementById(canvasId);
+    if (!ctx) return;
+    if (AppState.dashboard.charts[canvasId]) { AppState.dashboard.charts[canvasId].destroy(); delete AppState.dashboard.charts[canvasId]; }
+    ctx.classList.add('hidden');
+    let v = document.getElementById(canvasId + 'Vacio');
+    if (!v) { v = document.createElement('p'); v.id = canvasId + 'Vacio'; v.className = 'h-full flex items-center justify-center text-sm text-slate-500 text-center px-4'; ctx.parentElement.appendChild(v); }
+    v.textContent = mensaje; v.classList.remove('hidden');
+}
+// Ordena una serie única de mayor a menor (ranking legible).
+function ordenarDesc(labels, data) {
+    const pares = labels.map((l, i) => [l, data[i]]).sort((a, b) => b[1] - a[1]);
+    return { labels: pares.map(p => p[0]), data: pares.map(p => p[1]) };
 }
 
 function renderChart(canvasId, type, data, extraOptions = {}) {
     const ctx = document.getElementById(canvasId);
     if (!ctx) return;
+    ctx.classList.remove('hidden');
+    const vacio = document.getElementById(canvasId + 'Vacio'); if (vacio) vacio.classList.add('hidden');
+    const titulo = ctx.closest('.rounded-2xl')?.querySelector('h3')?.textContent?.trim() || 'Gráfico';
+    const resumen = resumenGrafico(data);
+    ctx.setAttribute('role', 'img');
+    ctx.setAttribute('aria-label', resumen ? `${titulo}. ${resumen}` : titulo);
 
     if (AppState.dashboard.charts[canvasId]) {
         AppState.dashboard.charts[canvasId].destroy();
@@ -2527,13 +2562,25 @@ function renderChart(canvasId, type, data, extraOptions = {}) {
             maintainAspectRatio: false,
             plugins: {
                 legend: {
+                    display: (data.datasets || []).length > 1,
                     position: 'top',
-                    labels: { boxWidth: 12, font: { family: 'Plus Jakarta Sans', size: 11 } }
-                }
+                    labels: { boxWidth: 12, color: '#475569', font: { family: 'Plus Jakarta Sans', size: 12 } }
+                },
+                tooltip: { callbacks: { title: items => items[0]?.label, label: c => { const v = fmtNum(c.parsed[c.chart.options.indexAxis === 'y' ? 'x' : 'y']); return c.chart.data.datasets.length > 1 ? `${c.dataset.label}: ${v} FP` : `${c.dataset.label}: ${v} d`; } } }
             },
-            ...extraOptions
+            ...extraOptions,
+            scales: mezclarEscalas(extraOptions.scales)
         }
     });
+}
+
+// Mantiene la tipografía de 12 px de los ejes aunque un gráfico defina sus propias escalas.
+function mezclarEscalas(extra = {}) {
+    const fuente = { color: '#475569', font: { family: 'Plus Jakarta Sans', size: 12 } };
+    const largo = { callback: function (v) { const l = this.getLabelForValue(v); return typeof l === 'string' && l.length > 26 ? l.slice(0, 25) + '…' : l; } };
+    const base = { x: { ticks: { ...fuente } }, y: { ticks: { ...fuente, ...largo } } };
+    Object.entries(extra || {}).forEach(([k, v]) => { base[k] = { ...(base[k] || {}), ...v, ticks: { ...((base[k] || {}).ticks || {}), ...(v.ticks || {}) } }; });
+    return base;
 }
 
 // ----------------------------------------------------------------------------
@@ -2544,13 +2591,14 @@ function showToast(message, type = 'info') {
     if (!toast) return;
 
     const colors = {
-        success: 'bg-emerald-600 text-white',
+        success: 'bg-emerald-700 text-white',
         error: 'bg-rose-600 text-white',
         warning: 'bg-amber-700 text-white',
         info: 'bg-slate-900 text-white'
     };
 
     toast.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-xl font-medium text-sm transition-all transform duration-300 flex items-center gap-2 ${colors[type] || colors.info}`;
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
     toast.textContent = message;
     toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
 
@@ -2584,3 +2632,37 @@ window.showTab = function(tab) {
     if (tab === 'operaciones') tab = 'operations';
     switchTab(tab);
 };
+
+
+// ----------------------------------------------------------------------------
+// Accesibilidad de modales (UI UX Pro Max: focus states / keyboard en modales)
+// Esc cierra el modal abierto; al abrir, el foco va al primer campo; al cerrar, vuelve al botón de origen.
+// ----------------------------------------------------------------------------
+(function () {
+    const modales = () => [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')];
+    const abierto = () => modales().find(m => !m.classList.contains('hidden'));
+    let origen = null;
+    const enfocables = 'input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])';
+    const obs = new MutationObserver(muts => {
+        muts.forEach(m => {
+            const el = m.target; const visible = !el.classList.contains('hidden');
+            const antes = (m.oldValue || '').split(/\s+/).includes('hidden');
+            if (visible && antes) {
+                origen = document.activeElement;
+                const titulo = el.querySelector('h3');
+                if (titulo) { if (!titulo.id) titulo.id = el.id + 'Titulo'; el.setAttribute('aria-labelledby', titulo.id); }
+                setTimeout(() => { const f = el.querySelector('form ' + enfocables.split(', ').join(', form ')) || el.querySelector(enfocables); if (f) f.focus(); }, 30);
+            } else if (!visible && !antes && origen && document.contains(origen)) {
+                origen.focus(); origen = null;
+            }
+        });
+    });
+    const iniciar = () => modales().forEach(m => obs.observe(m, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }));
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return;
+        const m = abierto(); if (!m) return;
+        const cerrar = m.querySelector('button[aria-label="Cerrar"]') || [...m.querySelectorAll('button[onclick^="close"]')][0];
+        if (cerrar) { e.preventDefault(); cerrar.click(); }
+    });
+})();

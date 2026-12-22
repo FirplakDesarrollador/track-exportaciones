@@ -309,6 +309,86 @@ const HITO_ESTILOS = {
 };
 const HITO_ESTADO_TXT = { cumplido: 'Cumplido', pendiente: 'Pendiente', atrasado: 'Atrasado', no_aplica: 'No aplica', sin_dato: 'Sin registro', sin_activar: 'Sin activar' };
 
+
+// ----------------------------------------------------------------------------
+// 3.1.2 RESERVA / BOOKING: estado de reserva (Fase 3)
+// ----------------------------------------------------------------------------
+const RESERVA_ESTADOS = {
+    sin_solicitar:                   { label: 'Sin solicitar',                     cls: 'bg-white text-slate-700 border-slate-300' },
+    itinerarios_solicitados:         { label: 'Itinerarios solicitados',           cls: 'bg-blue-50 text-blue-800 border-blue-200' },
+    itinerarios_recibidos:           { label: 'Itinerarios recibidos',             cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+    pendiente_aprobacion_itinerario: { label: 'Pendiente de aprobación de itinerario', cls: 'bg-amber-50 text-amber-800 border-amber-300' },
+    itinerario_aprobado:             { label: 'Itinerario aprobado',               cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+    reserva_solicitada:              { label: 'Reserva solicitada',                cls: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+    reserva_confirmada:              { label: 'Reserva confirmada',                cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+    reprogramada:                    { label: 'Reprogramada',                      cls: 'bg-orange-50 text-orange-700 border-orange-200' },
+    cancelada:                       { label: 'Cancelada',                         cls: 'bg-rose-50 text-rose-800 border-rose-200' },
+    no_aplica:                       { label: 'No aplica',                         cls: 'bg-slate-50 text-slate-500 border-slate-200' }
+};
+const RESERVA_CANALES = { naviera_directa: 'Naviera directa', agente_carga: 'Agente de carga' };
+const SOLICITUD_ESTADOS = { pendiente: 'Pendiente', respondida: 'Respondida', aprobada: 'Aprobada', descartada: 'Descartada', cancelada: 'Cancelada' };
+
+function reservaEstadoInfo(estado) {
+    return RESERVA_ESTADOS[estado] || RESERVA_ESTADOS.sin_solicitar;
+}
+// Grupo de modalidad para adaptar la información logística mostrada.
+function grupoModalidad(modalidad) {
+    const m = String(modalidad || '').trim().toLowerCase();
+    if (m === 'fcl') return 'fcl';
+    if (m === 'lcl' || m === 'aéreo' || m === 'aereo') return 'lcl_aereo';
+    if (m === 'terrestre' || m === 'courier') return 'no_aplica';
+    return 'otro';
+}
+// [{tipo:"40'HC",cantidad:1},{tipo:"20'ST",cantidad:2}] -> "1× 40'HC, 2× 20'ST"
+function fmtEquipos(equipos) {
+    let arr = equipos;
+    if (typeof arr === 'string') { try { arr = JSON.parse(arr); } catch (e) { return ''; } }
+    if (!Array.isArray(arr)) return '';
+    return arr.filter(e => e && (e.tipo || e.cantidad != null))
+        .map(e => (`${e.cantidad != null && e.cantidad !== '' ? e.cantidad + '× ' : ''}${e.tipo || ''}`).trim())
+        .join(', ');
+}
+// Solo se permite http:// o https:// (evita javascript: u otros esquemas).
+function urlSegura(url) {
+    const s = String(url || '').trim();
+    return /^https?:\/\/[^\s]+$/i.test(s) ? s : null;
+}
+// Filas del editor [{tipo, cantidad}] -> arreglo JSON o null si está vacío. Devuelve { valor, error }.
+function serializarEquipos(filas) {
+    const out = [];
+    for (const f of (filas || [])) {
+        const tipo = String(f.tipo || '').trim();
+        const cantRaw = String(f.cantidad ?? '').trim();
+        if (!tipo && !cantRaw) continue;
+        if (!tipo) return { valor: null, error: 'Indica el tipo de equipo en cada fila.' };
+        const cantidad = Number(cantRaw);
+        if (!cantRaw || !Number.isFinite(cantidad) || cantidad <= 0 || !Number.isInteger(cantidad)) return { valor: null, error: 'La cantidad de ' + tipo + ' debe ser un número entero mayor que 0.' };
+        out.push({ tipo, cantidad });
+    }
+    return { valor: out.length ? out : null, error: null };
+}
+// Diferencias entre la operación actual y los cambios propuestos (para auditoría humana).
+function diffCambiosReserva(op, cambios) {
+    const norm = v => {
+        if (v === undefined || v === null || v === '') return null;
+        if (typeof v === 'object') return JSON.stringify(v);
+        return String(v);
+    };
+    const res = [];
+    Object.keys(cambios || {}).forEach(campo => {
+        if (campo === 'reserva_ultima_gestion_at') return;
+        let antes = op ? op[campo] : null;
+        let nuevo = cambios[campo];
+        if (campo === 'booking_confirmado_at' && antes) antes = String(antes).slice(0, 10);
+        if (norm(antes) !== norm(nuevo)) res.push({ campo, valor_anterior: norm(antes), valor_nuevo: norm(nuevo) });
+    });
+    return res;
+}
+function reservaBadge(estado) {
+    const e = reservaEstadoInfo(estado);
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold whitespace-nowrap ${e.cls}">${escapeHtml(e.label)}</span>`;
+}
+
 const HITO_CORTO = { Estibas: 'Est.', Booking: 'Book.', Factura: 'Fact.' };
 function chipHito(h, corto) {
     const st = HITO_ESTILOS[h.estado] || HITO_ESTILOS.sin_dato;
@@ -319,7 +399,7 @@ function chipHito(h, corto) {
 
 function chipsHitos(op) {
     const h = evaluarHitos(op);
-    return `<div class="flex flex-nowrap gap-1">${chipHito(h.estibas, true)}${chipHito(h.booking, true)}${chipHito(h.factura, true)}</div>`;
+    return `<div class="flex flex-nowrap gap-1">${chipHito(h.estibas, true)}${chipBookingReserva(op, h.booking)}${chipHito(h.factura, true)}</div>`;
 }
 
 // Carriles bajo la línea de tiempo: cada hito ocupa las columnas de las etapas con las que corre.
@@ -363,9 +443,203 @@ function openHitoModal(tipo) {
     document.getElementById('modalHitoBookingNumero').value = op.booking_numero || '';
     document.getElementById('modalHitoBookingFecha').value = (op.booking_confirmado_at || '').slice(0, 10) || hoy;
     document.getElementById('modalHitoBookingEtd').value = op.booking_etd || '';
+    llenarModalReserva(op);
+    const caja = document.getElementById('modalHitoCaja');
+    if (caja) { caja.classList.toggle('max-w-2xl', tipo === 'booking'); caja.classList.toggle('max-w-md', tipo !== 'booking'); }
     m.classList.remove('hidden');
 }
 function closeHitoModal() { const m = document.getElementById('modalHito'); if (m) m.classList.add('hidden'); }
+
+// Chip "Book." de la tabla principal: mismo tamaño y posición; solo cambian color y tooltip según reserva_estado.
+// Si la columna aún no existe en la respuesta, conserva el chip anterior.
+function chipBookingReserva(op, h) {
+    if (!op || !Object.prototype.hasOwnProperty.call(op, 'reserva_estado')) return chipHito(h, true);
+    const estado = op.reserva_estado || 'sin_solicitar';
+    const e = reservaEstadoInfo(estado);
+    const icon = estado === 'reserva_confirmada' ? 'check' : estado === 'no_aplica' ? 'minus' : estado === 'cancelada' ? 'x' : estado === 'pendiente_aprobacion_itinerario' || estado === 'reprogramada' ? 'clock' : 'circle-dashed';
+    const extra = h && h.detalle ? ' ' + h.detalle : '';
+    return `<span class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded border text-xs font-semibold whitespace-nowrap ${e.cls}" title="${escapeHtml('Booking · Reserva: ' + e.label + '.' + extra)}">
+        <i data-lucide="${icon}" class="w-3 h-3"></i>Book.</span>`;
+}
+
+// Tarjeta plegable «Reserva / Booking» del Detalle de FP.
+async function cargarSolicitudesReserva(operacionId) {
+    try {
+        const { data, error } = await supabaseClient
+            .from('reservas_solicitudes')
+            .select('id, canal, proveedor_nombre, tipo_solicitud, estado, hilo_correo, detalle, enviada_at, ultima_gestion_at')
+            .eq('operacion_id', operacionId)
+            .order('ultima_gestion_at', { ascending: false })
+            .limit(10);
+        if (error) return [];
+        return data || [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function renderReservaCard(op, solicitudes) {
+    const cont = document.getElementById('reservaBookingCardBody');
+    const badge = document.getElementById('reservaBookingCardBadge');
+    if (!cont) return;
+    const estado = op.reserva_estado || 'sin_solicitar';
+    if (badge) badge.innerHTML = reservaBadge(estado);
+    const grupo = grupoModalidad(op.modalidad);
+    const vacio = '<span class="text-slate-500">Sin dato</span>';
+    const txt = v => (v === null || v === undefined || v === '') ? vacio : escapeHtml(v);
+    const item = (label, html) => `<div><div class="text-xs text-slate-500">${escapeHtml(label)}</div><div class="text-sm text-slate-800 font-medium">${html}</div></div>`;
+    const num = (v, suf) => (v === null || v === undefined || v === '') ? vacio : `<span>${escapeHtml(fmtNum(v, 3))}</span>${suf}`;
+    const filas = [];
+
+    if (grupo === 'no_aplica') {
+        filas.push(item('Reserva', reservaBadge(op.reserva_estado || 'no_aplica')));
+    } else {
+        if (grupo === 'fcl') filas.push(item('Equipos (modulación)', fmtEquipos(op.equipos) ? escapeHtml(fmtEquipos(op.equipos)) : vacio));
+        filas.push(item(grupo === 'lcl_aereo' && String(op.modalidad).toLowerCase().startsWith('a') ? 'Aeropuerto origen' : 'Puerto origen', txt(op.puerto_origen)));
+        filas.push(item(grupo === 'lcl_aereo' && String(op.modalidad).toLowerCase().startsWith('a') ? 'Aeropuerto destino' : 'Puerto destino', txt(op.puerto_destino)));
+        filas.push(item('Peso bruto (kg)', num(op.peso_bruto_kg, '')));
+        if (grupo === 'lcl_aereo') {
+            filas.push(item('Volumen (m³)', num(op.volumen_m3, '')));
+            filas.push(item('Bultos', txt(op.bultos)));
+        }
+        filas.push(item('Descripción de mercancía', txt(op.descripcion_mercancia)));
+    }
+    filas.push(item('Fecha disponibilidad carga', op.fecha_disponibilidad_carga ? escapeHtml(fmtFecha(op.fecha_disponibilidad_carga)) : vacio));
+    filas.push(item('Fecha programada despacho', op.fecha_programada_despacho ? escapeHtml(fmtFecha(op.fecha_programada_despacho)) : vacio));
+    const url = urlSegura(op.carpeta_sharepoint_url);
+    filas.push(item('Carpeta SharePoint', url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline">Abrir carpeta</a>` : vacio));
+
+    if (grupo !== 'no_aplica') {
+        filas.push(item('Estado de reserva', reservaBadge(estado)));
+        filas.push(item('Canal', op.reserva_canal ? escapeHtml(RESERVA_CANALES[op.reserva_canal] || op.reserva_canal) : vacio));
+        filas.push(item('Última gestión', op.reserva_ultima_gestion_at ? escapeHtml(fmtFechaHora(op.reserva_ultima_gestion_at)) : vacio));
+        filas.push(item('Hilo de correo', txt(op.reserva_hilo_correo)));
+        filas.push(item('N° booking', txt(op.booking_numero)));
+        filas.push(item('ETD booking', op.booking_etd ? escapeHtml(fmtFecha(op.booking_etd)) : vacio));
+        filas.push(item('ETA booking', op.booking_eta ? escapeHtml(fmtFecha(op.booking_eta)) : vacio));
+        filas.push(item('Cut-off', op.booking_cutoff_at ? escapeHtml(fmtFechaHora(op.booking_cutoff_at)) : vacio));
+        filas.push(item('Fuente booking', txt(op.booking_fuente)));
+    }
+    filas.push(item('Instrucciones de reserva', txt(op.instrucciones_reserva)));
+
+    let solHtml = '';
+    if (grupo !== 'no_aplica') {
+        const sols = solicitudes || [];
+        solHtml = `<div class="pt-3 border-t border-slate-100"><div class="text-xs font-bold text-slate-700 mb-2">Solicitudes registradas</div>` +
+            (sols.length === 0 ? '<p class="text-xs text-slate-500">Sin solicitudes registradas.</p>' :
+            `<ul class="space-y-1">` + sols.map(s => {
+                const pend = s.estado === 'pendiente';
+                return `<li class="text-xs px-2 py-1 rounded border ${pend ? 'bg-amber-50 border-amber-300 text-amber-900 font-semibold' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+                    ${escapeHtml(s.tipo_solicitud === 'itinerario' ? 'Itinerario' : 'Reserva')} · ${escapeHtml(s.proveedor_nombre || '')} · ${escapeHtml(RESERVA_CANALES[s.canal] || s.canal || '')} · ${escapeHtml(SOLICITUD_ESTADOS[s.estado] || s.estado || '')}
+                    <span class="font-normal">· última gestión ${escapeHtml(fmtFechaHora(s.ultima_gestion_at, '-'))}</span></li>`;
+            }).join('') + '</ul>') + '</div>';
+    }
+
+    cont.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${filas.join('')}</div>` + solHtml +
+        `<div class="pt-2 flex justify-end"><button type="button" onclick="openHitoModal('booking')" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold">Editar Reserva / Booking</button></div>`;
+}
+
+// ---- Editor de equipos (solo FCL) dentro del modal Booking ----
+function agregarFilaEquipo(tipo = '', cantidad = '') {
+    const cont = document.getElementById('modalReservaEquiposFilas');
+    if (!cont) return;
+    const div = document.createElement('div');
+    div.className = 'grid grid-cols-3 gap-2 items-center';
+    div.setAttribute('data-equipo-fila', '1');
+    div.innerHTML = `<input type="text" data-equipo-tipo placeholder="Ej: 40'HC" aria-label="Tipo de equipo" class="px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        <input type="number" data-equipo-cantidad min="1" step="1" placeholder="Cantidad" aria-label="Cantidad" class="px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+        <button type="button" onclick="this.parentElement.remove()" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold">Quitar</button>`;
+    div.querySelector('[data-equipo-tipo]').value = tipo || '';
+    div.querySelector('[data-equipo-cantidad]').value = cantidad ?? '';
+    cont.appendChild(div);
+}
+function leerFilasEquipos() {
+    return Array.from(document.querySelectorAll('#modalReservaEquiposFilas [data-equipo-fila]')).map(d => ({
+        tipo: d.querySelector('[data-equipo-tipo]').value,
+        cantidad: d.querySelector('[data-equipo-cantidad]').value
+    }));
+}
+function llenarModalReserva(op) {
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+    const grupo = grupoModalidad(op.modalidad);
+    set('modalReservaEstado', op.reserva_estado || 'sin_solicitar');
+    set('modalReservaCanal', op.reserva_canal || '');
+    set('modalReservaBookingEta', op.booking_eta || '');
+    set('modalReservaFechaDisp', op.fecha_disponibilidad_carga || '');
+    const prog = document.getElementById('modalReservaFechaProg');
+    if (prog) prog.textContent = op.fecha_programada_despacho ? fmtFecha(op.fecha_programada_despacho) : 'Sin dato';
+    set('modalReservaPeso', op.peso_bruto_kg ?? '');
+    set('modalReservaVolumen', op.volumen_m3 ?? '');
+    set('modalReservaBultos', op.bultos || '');
+    set('modalReservaDescripcion', op.descripcion_mercancia || '');
+    set('modalReservaSharepoint', op.carpeta_sharepoint_url || '');
+    set('modalReservaInstrucciones', op.instrucciones_reserva || '');
+    set('modalReservaHilo', op.reserva_hilo_correo || '');
+    const eq = document.getElementById('modalReservaEquipos');
+    if (eq) eq.classList.toggle('hidden', grupo !== 'fcl');
+    const lcl = grupo === 'lcl_aereo';
+    ['modalReservaVolumenWrap', 'modalReservaBultosWrap'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !lcl); });
+    const filas = document.getElementById('modalReservaEquiposFilas');
+    if (filas) {
+        filas.innerHTML = '';
+        let arr = op.equipos;
+        if (typeof arr === 'string') { try { arr = JSON.parse(arr); } catch (e) { arr = null; } }
+        if (Array.isArray(arr)) arr.forEach(e => agregarFilaEquipo(e?.tipo || '', e?.cantidad ?? ''));
+    }
+    const aviso = document.getElementById('modalReservaAviso');
+    if (aviso) { aviso.textContent = ''; aviso.classList.add('hidden'); }
+}
+function mostrarAvisoReserva(msg) {
+    const aviso = document.getElementById('modalReservaAviso');
+    if (aviso) { aviso.textContent = msg; aviso.classList.remove('hidden'); }
+    showToast(msg, 'warning');
+}
+// Lee y valida los campos de reserva del modal. Devuelve { cambios } o { error }.
+function leerModalReserva(op) {
+    const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const grupo = grupoModalidad(op.modalidad);
+    const cambios = {};
+    const estado = val('modalReservaEstado');
+    if (estado && !RESERVA_ESTADOS[estado]) return { error: 'Estado de reserva no válido.' };
+    cambios.reserva_estado = estado || null;
+    cambios.reserva_canal = val('modalReservaCanal') || null;
+    cambios.booking_eta = val('modalReservaBookingEta') || null;
+    cambios.fecha_disponibilidad_carga = val('modalReservaFechaDisp') || null;
+    const peso = val('modalReservaPeso'), vol = val('modalReservaVolumen');
+    if (peso !== '' && !(Number(peso) >= 0)) return { error: 'El peso bruto debe ser un número mayor o igual a 0.' };
+    if (vol !== '' && !(Number(vol) >= 0)) return { error: 'El volumen debe ser un número mayor o igual a 0.' };
+    cambios.peso_bruto_kg = peso === '' ? null : Number(peso);
+    if (grupo === 'lcl_aereo') {
+        cambios.volumen_m3 = vol === '' ? null : Number(vol);
+        cambios.bultos = val('modalReservaBultos') || null;
+    }
+    cambios.descripcion_mercancia = val('modalReservaDescripcion') || null;
+    const sp = val('modalReservaSharepoint');
+    if (sp && !urlSegura(sp)) return { error: 'El enlace de la carpeta SharePoint debe empezar por http:// o https://.' };
+    cambios.carpeta_sharepoint_url = sp || null;
+    cambios.instrucciones_reserva = val('modalReservaInstrucciones') || null;
+    cambios.reserva_hilo_correo = val('modalReservaHilo') || null;
+    if (grupo === 'fcl') {
+        const s = serializarEquipos(leerFilasEquipos());
+        if (s.error) return { error: s.error };
+        cambios.equipos = s.valor;
+    }
+    const bookingNum = (document.getElementById('modalHitoBookingNumero')?.value || '').trim();
+    if (estado === 'reserva_confirmada' && !bookingNum) return { error: 'Para marcar la reserva como confirmada debes indicar el número de booking.' };
+    return { cambios };
+}
+async function registrarAuditoriaReserva(op, diffs) {
+    if (!diffs.length) return;
+    try {
+        const actor = AppState.currentUser || 'usuario_tracker';
+        const filas = diffs.map(d => ({ operacion_id: op.id, campo: d.campo, valor_anterior: d.valor_anterior, valor_nuevo: d.valor_nuevo, accion: 'update', actor, fuente: 'tracker_ui' }));
+        const { error } = await supabaseClient.from('reservas_auditoria').insert(filas);
+        if (error) console.warn('No se pudo registrar la auditoría de reserva:', error.message || error);
+    } catch (e) {
+        console.warn('No se pudo registrar la auditoría de reserva:', e);
+    }
+}
+
 
 async function handleConfirmHito(ev) {
     ev.preventDefault();
@@ -377,8 +651,17 @@ async function handleConfirmHito(ev) {
             booking_confirmado_at: document.getElementById('modalHitoBookingFecha').value || null,
             booking_etd: document.getElementById('modalHitoBookingEtd').value || null,
             booking_fuente: `manual:${AppState.currentUser || 'COMEX'}` };
+    let diffsReserva = [];
+    if (tipo !== 'estibas' && Object.prototype.hasOwnProperty.call(op, 'reserva_estado')) {
+        const r = leerModalReserva(op);
+        if (r.error) { mostrarAvisoReserva(r.error); return; }
+        Object.assign(cambios, r.cambios);
+        diffsReserva = diffCambiosReserva(op, cambios);
+        cambios.reserva_ultima_gestion_at = new Date().toISOString();
+    }
     const { error } = await supabaseClient.from('operaciones').update(cambios).eq('id', op.id);
     if (error) { showToast('No se pudo guardar: ' + (error.message || 'error'), 'error'); return; }
+    if (diffsReserva.length) await registrarAuditoriaReserva(op, diffsReserva);
     closeHitoModal();
     showToast('Hito guardado.', 'success');
     await loadOperations();
@@ -1126,6 +1409,8 @@ async function loadOperationDetail(operationId) {
         if (opErr) throw opErr;
         AppState.selectedOperation = op;
         renderOperationDetailView(op);
+        const solicitudesReserva = await cargarSolicitudesReserva(op.id);
+        if (AppState.selectedOperation === op) renderReservaCard(op, solicitudesReserva);
     } catch (err) {
         console.error("Error al cargar detalle de operación:", err);
         showToast("Error al cargar el detalle de la operación.", "error");

@@ -628,6 +628,17 @@
                 </div>
             </div>
 
+            <!-- RESERVA / BOOKING (plegable) -->
+            <details id="reservaBookingCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm">
+                <summary class="cursor-pointer px-5 py-3 flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
+                    <span class="flex items-center gap-2"><i data-lucide="ship" class="w-4 h-4 text-blue-600"></i>Reserva / Booking</span>
+                    <span id="reservaBookingCardBadge"></span>
+                </summary>
+                <div id="reservaBookingCardBody" class="px-5 pb-5 pt-3 border-t border-slate-100 space-y-3">
+                    <!-- Inyectado dinámicamente -->
+                </div>
+            </details>
+
             <!-- DOS COLUMNAS: HISTORIAL APPEND-ONLY Y PEDIDOS SAP -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 
@@ -1058,7 +1069,7 @@
 
     <!-- MODAL: REGISTRAR HITO EN PARALELO (estibas / booking) -->
     <div id="modalHito" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div id="modalHitoCaja" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 id="modalHitoTitulo" class="font-bold text-base text-slate-900">Registrar hito</h3>
                 <button type="button" onclick="closeHitoModal()" class="text-slate-500 hover:text-slate-600" aria-label="Cerrar"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -1082,6 +1093,72 @@
                         <div>
                             <label for="modalHitoBookingEtd" class="block font-semibold text-slate-700 mb-1">ETD (zarpe planeado)</label>
                             <input type="date" id="modalHitoBookingEtd" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100 space-y-3">
+                        <h4 class="text-xs font-bold text-slate-700">Reserva</h4>
+                        <div id="modalReservaAviso" role="alert" class="hidden text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-300 rounded-xl px-3 py-2"></div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="modalReservaEstado" class="block font-semibold text-slate-700 mb-1">Estado de reserva</label>
+                                <select id="modalReservaEstado" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"><option value="sin_solicitar">Sin solicitar</option><option value="itinerarios_solicitados">Itinerarios solicitados</option><option value="itinerarios_recibidos">Itinerarios recibidos</option><option value="pendiente_aprobacion_itinerario">Pendiente de aprobación de itinerario</option><option value="itinerario_aprobado">Itinerario aprobado</option><option value="reserva_solicitada">Reserva solicitada</option><option value="reserva_confirmada">Reserva confirmada</option><option value="reprogramada">Reprogramada</option><option value="cancelada">Cancelada</option><option value="no_aplica">No aplica</option></select>
+                            </div>
+                            <div>
+                                <label for="modalReservaCanal" class="block font-semibold text-slate-700 mb-1">Canal de reserva</label>
+                                <select id="modalReservaCanal" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                    <option value="">Sin definir</option>
+                                    <option value="naviera_directa">Naviera directa</option>
+                                    <option value="agente_carga">Agente de carga</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="modalReservaBookingEta" class="block font-semibold text-slate-700 mb-1">ETA booking (llegada estimada)</label>
+                                <input type="date" id="modalReservaBookingEta" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label for="modalReservaFechaDisp" class="block font-semibold text-slate-700 mb-1">Fecha disponibilidad carga</label>
+                                <input type="date" id="modalReservaFechaDisp" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                <p class="text-xs text-slate-500 mt-1">Fecha programada despacho: <span id="modalReservaFechaProg">Sin dato</span></p>
+                            </div>
+                        </div>
+                        <div id="modalReservaEquipos" class="hidden space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="font-semibold text-slate-700">Equipos (tipo y cantidad)</span>
+                                <button type="button" onclick="agregarFilaEquipo()" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold">+ Agregar equipo</button>
+                            </div>
+                            <div id="modalReservaEquiposFilas" class="space-y-2"></div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label for="modalReservaPeso" class="block font-semibold text-slate-700 mb-1">Peso bruto (kg)</label>
+                                <input type="number" id="modalReservaPeso" min="0" step="0.01" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                            <div id="modalReservaVolumenWrap" class="hidden">
+                                <label for="modalReservaVolumen" class="block font-semibold text-slate-700 mb-1">Volumen (m³)</label>
+                                <input type="number" id="modalReservaVolumen" min="0" step="0.001" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                            <div id="modalReservaBultosWrap" class="hidden">
+                                <label for="modalReservaBultos" class="block font-semibold text-slate-700 mb-1">Bultos</label>
+                                <input type="text" id="modalReservaBultos" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="modalReservaDescripcion" class="block font-semibold text-slate-700 mb-1">Descripción de mercancía</label>
+                            <input type="text" id="modalReservaDescripcion" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="modalReservaSharepoint" class="block font-semibold text-slate-700 mb-1">Carpeta SharePoint (enlace)</label>
+                            <input type="url" id="modalReservaSharepoint" placeholder="https://" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="modalReservaHilo" class="block font-semibold text-slate-700 mb-1">Hilo de correo de la reserva</label>
+                            <input type="text" id="modalReservaHilo" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="modalReservaInstrucciones" class="block font-semibold text-slate-700 mb-1">Instrucciones de reserva</label>
+                            <textarea id="modalReservaInstrucciones" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
                         </div>
                     </div>
                 </div>

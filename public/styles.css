@@ -63,3 +63,70 @@ html { scroll-padding-top: 9rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ==========================================================================
+   Simplificación de la interfaz (24/12/2026): Nueva FP, Editar FP y Detalle.
+   Estilos propios (no dependen de regenerar tailwind.css precompilado).
+   ========================================================================== */
+
+/* Secciones numeradas de los formularios */
+.fp-seccion { padding: 1.25rem; border: 1px solid #e2e8f0; border-radius: 1rem; background: #ffffff; }
+.fp-seccion-modal { padding: 1rem; background: #f8fafc; }
+.fp-seccion-modal label { font-size: 0.8125rem; }
+.fp-seccion-titulo { display: flex; align-items: flex-start; gap: 0.75rem; margin-bottom: 1rem; }
+.fp-seccion-titulo h3, .fp-seccion-titulo h4 { font-size: 0.9375rem; font-weight: 800; color: #0f172a; line-height: 1.3; }
+.fp-seccion-titulo p { font-size: 0.75rem; color: #64748b; margin-top: 0.125rem; }
+.fp-paso { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.625rem; height: 1.625rem; border-radius: 9999px; background: #2563eb; color: #ffffff; font-size: 0.75rem; font-weight: 800; }
+.fp-paso-suave { background: #e0ecff; color: #1d4ed8; }
+.fp-req { color: #e11d48; font-weight: 700; }
+
+/* Bloque plegable "Datos logísticos opcionales" */
+.fp-plegable { border: 1px dashed #cbd5e1; border-radius: 1rem; background: #f8fafc; }
+.fp-plegable > summary { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.25rem; cursor: pointer; list-style: none; border-radius: 1rem; }
+.fp-plegable > summary::-webkit-details-marker { display: none; }
+.fp-plegable > summary:hover { background: #f1f5f9; }
+.fp-plegable-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fp-plegable-titulo { font-size: 0.875rem; font-weight: 700; color: #1e293b; }
+.fp-plegable-sub { font-size: 0.75rem; color: #64748b; margin-top: 0.125rem; }
+.fp-plegable-icono { flex: none; color: #64748b; transition: transform 0.2s ease; }
+.fp-plegable[open] { border-style: solid; }
+.fp-plegable[open] > summary { border-bottom: 1px solid #e2e8f0; border-radius: 1rem 1rem 0 0; }
+.fp-plegable[open] .fp-plegable-icono { transform: rotate(180deg); }
+.fp-plegable-cuerpo { padding: 1.25rem; }
+
+/* Detalle: subtítulo del encabezado y chips */
+.fp-det-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.875rem; }
+.fp-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.125rem 0.5rem; border-radius: 0.5rem; background: #f1f5f9; border: 1px solid #e2e8f0; color: #334155; font-weight: 700; }
+.fp-chip-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+/* Detalle: ficha de datos principales */
+.fp-ficha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; }
+@media (min-width: 640px) { .fp-ficha { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .fp-ficha { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.fp-ficha-item { min-width: 0; padding-left: 0.75rem; border-left: 3px solid #e2e8f0; }
+.fp-ficha-item dt { font-size: 0.6875rem; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 0.25rem; }
+.fp-ficha-item dd { font-size: 0.875rem; font-weight: 700; color: #1e293b; overflow-wrap: anywhere; }
+.fp-ficha-item dd.text-blue-700 { color: #1d4ed8; }
+.fp-ficha-badge { font-weight: 400; }
+
+/* Detalle: protagonismo de hitos y reserva */
+#tab-detail #hitosParalelosContainer { gap: 0.625rem; }
+#reservaBookingCard { border-color: #cbd5e1; }
+#reservaBookingCard > summary { padding: 1rem 1.25rem; }
+#reservaBookingCard > summary:hover { background: #f8fafc; }
+#reservaBookingCard[open] > summary { border-bottom: 1px solid #e2e8f0; }
+
+/* Tabla principal: un poco más de aire */
+#tab-operations table thead th { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+#tab-operations table tbody td { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+#tab-operations table tbody tr:hover { background: #f8fafc; }
+
+/* Reserva / Booking: los identificadores largos sin espacios (hilo de correo, fuente)
+   se parten dentro de su celda y no se montan sobre la columna vecina. */
+#reservaBookingCardBody .grid > div > div { overflow-wrap: anywhere; }
+
+/* Reserva / Booking: etiquetas legibles en lugar de identificadores técnicos (24/12/2026) */
+.fp-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 9999px; border: 1px solid transparent; font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; white-space: nowrap; }
+.fp-badge-ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+.fp-badge-neutro { background: #f1f5f9; border-color: #e2e8f0; color: #475569; }
+.fp-solo-lectura { display: flex; align-items: center; min-height: 2.375rem; padding: 0.25rem 0; }

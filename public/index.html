@@ -237,7 +237,7 @@
                 <div class="flex items-center justify-between pb-5 border-b border-slate-100 mb-6">
                     <div>
                         <h2 class="text-xl font-extrabold text-slate-900">Registrar nueva FP de exportación</h2>
-                        <p class="text-xs text-slate-500">Crea la FP y deja registrada la fecha de modulación</p>
+                        <p class="text-xs text-slate-500">Completa los datos esenciales. Los datos logísticos puedes agregarlos ahora o después.</p>
                     </div>
                     <span class="px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold border border-blue-200">
                         La etapa 1 queda registrada al crear la FP
@@ -289,154 +289,121 @@
                         </div>
                     </div>
 
-                    <!-- CAMPOS PRINCIPALES DE LA OPERACIÓN -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                        <!-- Consecutivo FP -->
-                        <div>
-                            <label for="newOpFp" class="block text-xs font-semibold text-slate-700 mb-1">Consecutivo FP / Referencia *</label>
-                            <input type="text" id="newOpFp" required placeholder="Ej: FP-2026-001" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-semibold">
-                        </div>
-
-                        <!-- Cliente -->
-                        <div>
-                            <label for="newOpCliente" class="block text-xs font-semibold text-slate-700 mb-1">Cliente *</label>
-                            <select id="newOpCliente" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                <option value="">Cargando clientes...</option>
-                            </select>
-                        </div>
-
-                        <!-- País Destino -->
-                        <div>
-                            <label for="newOpPaisDestino" class="block text-xs font-semibold text-slate-700 mb-1">País de Destino *</label>
-                            <input type="text" id="newOpPaisDestino" required placeholder="Ej: México, Chile, Ecuador" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        </div>
-
-                        <!-- Incoterm -->
-                        <div>
-                            <label for="newOpIncoterm" class="block text-xs font-semibold text-slate-700 mb-1">Incoterm *</label>
-                            <select id="newOpIncoterm" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                <option value="FOB">FOB (Free on Board)</option>
-                                <option value="CIF">CIF (Cost, Insurance & Freight)</option>
-                                <option value="CFR">CFR (Cost & Freight)</option>
-                                <option value="EXW">EXW (Ex Works)</option>
-                                <option value="FCA">FCA (Free Carrier)</option>
-                                <option value="DAP">DAP (Delivered at Place)</option>
-                                <option value="DDP">DDP (Delivered Duty Paid)</option>
-                                <option value="CIP">CIP (Carriage & Insurance Paid)</option>
-                            </select>
-                        </div>
-
-                        <!-- Modalidad (Píldoras) -->
-                        <div class="sm:col-span-2">
-                            <p id="lblNewOpModalidad" class="block text-xs font-semibold text-slate-700 mb-2">Modalidad de Transporte *</p>
-                            <div class="grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby="lblNewOpModalidad">
-                                <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
-                                    <input type="radio" name="modalidad" value="FCL" checked class="hidden">
-                                    <span>FCL</span>
-                                </label>
-                                <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
-                                    <input type="radio" name="modalidad" value="LCL" class="hidden">
-                                    <span>LCL</span>
-                                </label>
-                                <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
-                                    <input type="radio" name="modalidad" value="aéreo" class="hidden">
-                                    <span>Aéreo</span>
-                                </label>
-                                <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
-                                    <input type="radio" name="modalidad" value="courier" class="hidden">
-                                    <span>Courier</span>
-                                </label>
+                    <!-- DATOS ESENCIALES DE LA FP -->
+                    <div class="fp-seccion">
+                        <div class="fp-seccion-titulo">
+                            <span class="fp-paso">1</span>
+                            <div>
+                                <h3>Datos esenciales</h3>
+                                <p>Los campos con <span class="fp-req">*</span> son obligatorios.</p>
                             </div>
                         </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                            <!-- Consecutivo FP -->
+                            <div>
+                                <label for="newOpFp" class="block text-xs font-semibold text-slate-700 mb-1">Consecutivo FP / Referencia *</label>
+                                <input type="text" id="newOpFp" required placeholder="Ej: FP-2026-001" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-semibold">
+                            </div>
 
-                        <!-- Contenedor / Guía -->
-                        <div>
-                            <label for="newOpContenedor" class="block text-xs font-semibold text-slate-700 mb-1">Contenedor / Guía / Tracking</label>
-                            <input type="text" id="newOpContenedor" placeholder="Ej: MSCU1234567" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
-                        </div>
+                            <!-- Cliente -->
+                            <div>
+                                <label for="newOpCliente" class="block text-xs font-semibold text-slate-700 mb-1">Cliente *</label>
+                                <select id="newOpCliente" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                    <option value="">Cargando clientes...</option>
+                                </select>
+                            </div>
 
-                        <!-- Responsable -->
-                        <div>
-                            <label for="newOpResponsable" class="block text-xs font-semibold text-slate-700 mb-1">Responsable COMEX *</label>
-                            <select id="newOpResponsable" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                <option value="">Cargando...</option>
-                            </select>
-                        </div>
+                            <!-- País Destino -->
+                            <div>
+                                <label for="newOpPaisDestino" class="block text-xs font-semibold text-slate-700 mb-1">País de Destino *</label>
+                                <input type="text" id="newOpPaisDestino" required placeholder="Ej: México, Chile, Ecuador" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
 
-                        <!-- Fecha de Modulación -->
-                        <div>
-                            <label for="newOpFechaModulacion" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Modulación (Etapa 1) *</label>
-                            <input type="date" id="newOpFechaModulacion" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                        </div>
+                            <!-- Incoterm -->
+                            <div>
+                                <label for="newOpIncoterm" class="block text-xs font-semibold text-slate-700 mb-1">Incoterm *</label>
+                                <select id="newOpIncoterm" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                    <option value="FOB">FOB (Free on Board)</option>
+                                    <option value="CIF">CIF (Cost, Insurance & Freight)</option>
+                                    <option value="CFR">CFR (Cost & Freight)</option>
+                                    <option value="EXW">EXW (Ex Works)</option>
+                                    <option value="FCA">FCA (Free Carrier)</option>
+                                    <option value="DAP">DAP (Delivered at Place)</option>
+                                    <option value="DDP">DDP (Delivered Duty Paid)</option>
+                                    <option value="CIP">CIP (Carriage & Insurance Paid)</option>
+                                </select>
+                            </div>
 
-                        <!-- Naviera (Opcional) -->
-                        <div>
-                            <label for="newOpNaviera" class="block text-xs font-semibold text-slate-700 mb-1">Naviera (Opcional)</label>
-                            <select id="newOpNaviera" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                <option value="">-- Ninguna --</option>
-                            </select>
-                        </div>
+                            <!-- Modalidad (Píldoras) -->
+                            <div class="sm:col-span-2">
+                                <p id="lblNewOpModalidad" class="block text-xs font-semibold text-slate-700 mb-2">Modalidad de Transporte *</p>
+                                <div class="grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby="lblNewOpModalidad">
+                                    <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
+                                        <input type="radio" name="modalidad" value="FCL" checked class="hidden">
+                                        <span>FCL</span>
+                                    </label>
+                                    <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
+                                        <input type="radio" name="modalidad" value="LCL" class="hidden">
+                                        <span>LCL</span>
+                                    </label>
+                                    <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
+                                        <input type="radio" name="modalidad" value="aéreo" class="hidden">
+                                        <span>Aéreo</span>
+                                    </label>
+                                    <label class="flex items-center justify-center gap-1.5 p-2 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 transition text-xs font-medium has-[:checked]:bg-blue-50 has-[:checked]:border-blue-500 has-[:checked]:text-blue-700">
+                                        <input type="radio" name="modalidad" value="courier" class="hidden">
+                                        <span>Courier</span>
+                                    </label>
+                                </div>
+                            </div>
 
-                        <!-- Agente de Carga (Opcional) -->
-                        <div>
-                            <label for="newOpAgente" class="block text-xs font-semibold text-slate-700 mb-1">Agente de Carga (Opcional)</label>
-                            <select id="newOpAgente" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                <option value="">-- Ninguno --</option>
-                            </select>
+                            <!-- Responsable -->
+                            <div>
+                                <label for="newOpResponsable" class="block text-xs font-semibold text-slate-700 mb-1">Responsable COMEX *</label>
+                                <select id="newOpResponsable" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                    <option value="">Cargando...</option>
+                                </select>
+                            </div>
+
+                            <!-- Fecha de Modulación -->
+                            <div>
+                                <label for="newOpFechaModulacion" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Modulación (Etapa 1) *</label>
+                                <input type="date" id="newOpFechaModulacion" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                            </div>
                         </div>
                     </div>
 
-                    <!-- CAMPOS ADICIONALES DE CONTROL LOGÍSTICO Y DESPACHO (FIRPLAK) -->
-                    <div class="pt-5 border-t border-slate-100">
-                        <div class="flex items-center gap-2 mb-3">
-                            <i data-lucide="package-check" class="w-4 h-4 text-blue-600"></i>
-                            <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Datos Operacionales y de Despacho (Opcionales)</h3>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <!-- Tipo FP -->
+                    <!-- DATOS LOGÍSTICOS OPCIONALES (plegable) -->
+                    <details id="newOpLogisticaOpcional" class="fp-plegable">
+                        <summary>
+                            <span class="fp-paso fp-paso-suave">2</span>
+                            <span class="fp-plegable-texto">
+                                <span class="fp-plegable-titulo">Datos logísticos opcionales (puedes completarlos después)</span>
+                                <span class="fp-plegable-sub">Naviera, agente de carga, contenedor / guía, N° y fecha de BL, fecha programada de despacho.</span>
+                            </span>
+                            <i data-lucide="chevron-down" class="fp-plegable-icono w-5 h-5"></i>
+                        </summary>
+                        <div class="fp-plegable-cuerpo grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                            <!-- Naviera -->
                             <div>
-                                <label for="newOpTipoFp" class="block text-xs font-semibold text-slate-700 mb-1">Tipo FP</label>
-                                <select id="newOpTipoFp" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                    <option value="">-- Sin definir --</option>
-                                    <option value="CONFIRMADO">CONFIRMADO</option>
-                                    <option value="CANCELADO">CANCELADO</option>
+                                <label for="newOpNaviera" class="block text-xs font-semibold text-slate-700 mb-1">Naviera</label>
+                                <select id="newOpNaviera" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                    <option value="">-- Ninguna --</option>
                                 </select>
                             </div>
 
-                            <!-- Decisión del Mes -->
-                            <div>
-                                <label for="newOpDecisionMes" class="block text-xs font-semibold text-slate-700 mb-1">Decisión del Mes</label>
-                                <select id="newOpDecisionMes" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                    <option value="">-- Sin definir --</option>
-                                    <option value="FACTURAR">FACTURAR</option>
-                                    <option value="NO FACTURAR">NO FACTURAR</option>
-                                </select>
-                            </div>
+                            <!-- Agente de Carga -->
+                                <div>
+                                    <label for="newOpAgente" class="block text-xs font-semibold text-slate-700 mb-1">Agente de Carga</label>
+                                    <select id="newOpAgente" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                        <option value="">-- Ninguno --</option>
+                                    </select>
+                                </div>
 
-                            <!-- Ocupación Contenedor -->
+                            <!-- Contenedor / Guía -->
                             <div>
-                                <label for="newOpOcupacion" class="block text-xs font-semibold text-slate-700 mb-1">Ocupación Contenedor (%)</label>
-                                <input type="number" step="0.01" min="0" max="150" id="newOpOcupacion" placeholder="Ej: 90 para 90%" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <span class="text-xs text-slate-500">90 se guarda como 0.90</span>
-                            </div>
-
-                            <!-- % Entrega Planta -->
-                            <div>
-                                <label for="newOpPorcentajeEntrega" class="block text-xs font-semibold text-slate-700 mb-1">% Entrega Planta (%)</label>
-                                <input type="number" step="0.01" min="0" max="100" id="newOpPorcentajeEntrega" placeholder="Ej: 100 para 100%" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                                <span class="text-xs text-slate-500">100 se guarda como 1.00</span>
-                            </div>
-
-                            <!-- Estado Planta -->
-                            <div>
-                                <label for="newOpEstadoPlanta" class="block text-xs font-semibold text-slate-700 mb-1">Estado Planta</label>
-                                <input type="text" id="newOpEstadoPlanta" placeholder="Ej: Completada, En producción" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            </div>
-
-                            <!-- Fecha Programada Despacho -->
-                            <div>
-                                <label for="newOpFechaProgDespacho" class="block text-xs font-semibold text-slate-700 mb-1">Fecha Programada Despacho</label>
-                                <input type="date" id="newOpFechaProgDespacho" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                <label for="newOpContenedor" class="block text-xs font-semibold text-slate-700 mb-1">Contenedor / Guía / Tracking</label>
+                                <input type="text" id="newOpContenedor" placeholder="Ej: MSCU1234567" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
                             </div>
 
                             <!-- N° BL -->
@@ -451,13 +418,13 @@
                                 <input type="date" id="newOpFechaBl" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
                             </div>
 
-                            <!-- Motonave / Viaje (MN / VY) -->
-                            <div class="sm:col-span-2">
-                                <label for="newOpMotonaveViaje" class="block text-xs font-semibold text-slate-700 mb-1">Motonave / Viaje (MN / VY)</label>
-                                <input type="text" id="newOpMotonaveViaje" placeholder="Ej: MAERSK HAMBURG / 2401" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <!-- Fecha Programada Despacho -->
+                            <div>
+                                <label for="newOpFechaProgDespacho" class="block text-xs font-semibold text-slate-700 mb-1">Fecha Programada Despacho</label>
+                                <input type="date" id="newOpFechaProgDespacho" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
                             </div>
                         </div>
-                    </div>
+                    </details>
 
                     <!-- Botón Enviar -->
                     <div class="pt-5 border-t border-slate-100 flex items-center justify-end gap-3">
@@ -506,9 +473,12 @@
                         <h2 id="detFp" class="text-2xl font-black text-slate-900 tracking-tight">FP-XXXX</h2>
                         <span id="detEstadoBadge" class="px-3 py-0.5 rounded-full text-xs font-bold uppercase border">ACTIVA</span>
                     </div>
-                    <p class="text-xs text-slate-500 mt-1">
-                        Cliente: <strong id="detCliente" class="text-slate-800">Cargando...</strong> | Destino: <strong id="detPais" class="text-slate-800"></strong>
-                    </p>
+                    <div class="fp-det-sub text-xs text-slate-500 mt-1">
+                        <span>Cliente: <strong id="detCliente" class="text-slate-800">Cargando...</strong></span>
+                        <span>Destino: <strong id="detPais" class="text-slate-800"></strong></span>
+                        <span class="fp-chip" title="Modalidad e Incoterm"><i data-lucide="ship" class="w-3.5 h-3.5"></i><span id="detModalidad">-</span></span>
+                        <span class="fp-chip fp-chip-mono" title="Contenedor / Guía"><i data-lucide="container" class="w-3.5 h-3.5"></i><span id="detContenedor">-</span></span>
+                    </div>
                 </div>
 
                 <!-- Controles de Estado y Acción -->
@@ -533,63 +503,34 @@
                 </div>
             </div>
 
-            <!-- Ficha de Datos Operacionales y de Despacho (Firplak) -->
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3.5 text-xs">
-                <!-- Fila 1: Datos Base -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pb-3 border-b border-slate-100">
-                    <div>
-                        <span class="text-slate-500 block font-medium">Modalidad e Incoterm</span>
-                        <span id="detModalidad" class="font-bold text-slate-800">-</span>
+            <!-- Ficha de datos principales de la FP -->
+            <div class="bg-white px-5 py-4 sm:px-6 rounded-2xl border border-slate-200 shadow-sm">
+                <dl class="fp-ficha">
+                    <div class="fp-ficha-item">
+                        <dt>Responsable COMEX</dt>
+                        <dd id="detResponsable" class="text-blue-700">-</dd>
                     </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Contenedor / Guía</span>
-                        <span id="detContenedor" class="font-bold font-mono text-slate-800">-</span>
+                    <div class="fp-ficha-item">
+                        <dt>Naviera</dt>
+                        <dd id="detNaviera">-</dd>
                     </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Responsable COMEX</span>
-                        <span id="detResponsable" class="font-bold text-blue-600">-</span>
+                    <div class="fp-ficha-item">
+                        <dt>Agente de Carga</dt>
+                        <dd id="detAgente">-</dd>
                     </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Naviera</span>
-                        <span id="detNaviera" class="font-bold text-slate-800">-</span>
+                    <div class="fp-ficha-item">
+                        <dt>Fecha Modulación</dt>
+                        <dd id="detFechaModulacion">-</dd>
                     </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Agente de Carga</span>
-                        <span id="detAgente" class="font-bold text-slate-800">-</span>
+                    <div class="fp-ficha-item">
+                        <dt>N° BL / Fecha BL</dt>
+                        <dd id="detBlInfo" class="font-mono">-</dd>
                     </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Fecha Modulación</span>
-                        <span id="detFechaModulacion" class="font-bold text-slate-800">-</span>
+                    <div class="fp-ficha-item">
+                        <dt>Estado Facturación</dt>
+                        <dd id="detEstadoFacturacion" class="fp-ficha-badge">-</dd>
                     </div>
-                </div>
-
-                <!-- Fila 2: Datos de Despacho y Facturación (Firplak) -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    <div>
-                        <span class="text-slate-500 block font-medium">Estado Facturación</span>
-                        <span id="detEstadoFacturacion" class="inline-block mt-0.5">-</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Tipo FP</span>
-                        <span id="detTipoFp" class="font-bold text-slate-800">-</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Decisión del Mes</span>
-                        <span id="detDecisionMes" class="font-bold text-slate-800">-</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">N° BL / Fecha BL</span>
-                        <span id="detBlInfo" class="font-bold text-slate-800 font-mono">-</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">MN / VY</span>
-                        <span id="detMotonaveViaje" class="font-bold text-slate-800">-</span>
-                    </div>
-                    <div>
-                        <span class="text-slate-500 block font-medium">Ocupación / Entrega</span>
-                        <span id="detOcupacionEntrega" class="font-bold text-slate-800">-</span>
-                    </div>
-                </div>
+                </dl>
             </div>
 
             <!-- TARJETA COTIZACIÓN MAC (Si aplica) -->
@@ -1153,8 +1094,8 @@
                             <input type="url" id="modalReservaSharepoint" placeholder="https://" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
                         </div>
                         <div>
-                            <label for="modalReservaHilo" class="block font-semibold text-slate-700 mb-1">Hilo de correo de la reserva</label>
-                            <input type="text" id="modalReservaHilo" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <span class="block font-semibold text-slate-700 mb-1">Hilo de correo de la reserva</span>
+                            <div id="modalReservaHiloInfo" class="fp-solo-lectura" aria-live="polite">-</div>
                         </div>
                         <div>
                             <label for="modalReservaInstrucciones" class="block font-semibold text-slate-700 mb-1">Instrucciones de reserva</label>
@@ -1232,7 +1173,7 @@
                     </div>
                     <div>
                         <h3 class="font-bold text-base text-slate-900">Editar Datos de FP <span id="editOpFpBadge" class="font-mono text-blue-600"></span></h3>
-                        <p class="text-xs text-slate-500">Actualiza los datos maestros y de despacho de esta operación</p>
+                        <p class="text-xs text-slate-500">Actualiza los datos principales y la logística de esta FP</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeEditOperationModal()" class="text-slate-500 hover:text-slate-600" aria-label="Cerrar">
@@ -1242,106 +1183,84 @@
 
             <form onsubmit="handleConfirmEditOperation(event)" class="space-y-4 text-xs sm:text-sm">
                 
-                <!-- Datos Generales -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label for="editOpCliente" class="block font-semibold text-slate-700 mb-1">Cliente *</label>
-                        <select id="editOpCliente" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                        </select>
+                <!-- Datos principales -->
+                <section class="fp-seccion fp-seccion-modal" aria-labelledby="editSecPrincipales">
+                    <div class="fp-seccion-titulo">
+                        <span class="fp-paso">1</span>
+                        <div>
+                            <h4 id="editSecPrincipales">Datos principales</h4>
+                            <p>Los campos con <span class="fp-req">*</span> son obligatorios.</p>
+                        </div>
                     </div>
-
-                    <div>
-                        <label for="editOpPaisDestino" class="block font-semibold text-slate-700 mb-1">País Destino *</label>
-                        <input type="text" id="editOpPaisDestino" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label for="editOpIncoterm" class="block font-semibold text-slate-700 mb-1">Incoterm *</label>
-                        <select id="editOpIncoterm" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                            <option value="FOB">FOB</option>
-                            <option value="CIF">CIF</option>
-                            <option value="CFR">CFR</option>
-                            <option value="EXW">EXW</option>
-                            <option value="FCA">FCA</option>
-                            <option value="DAP">DAP</option>
-                            <option value="DDP">DDP</option>
-                            <option value="CIP">CIP</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="editOpModalidad" class="block font-semibold text-slate-700 mb-1">Modalidad *</label>
-                        <select id="editOpModalidad" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                            <option value="FCL">FCL</option>
-                            <option value="LCL">LCL</option>
-                            <option value="aéreo">Aéreo</option>
-                            <option value="courier">Courier</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="editOpContenedor" class="block font-semibold text-slate-700 mb-1">Contenedor / Guía</label>
-                        <input type="text" id="editOpContenedor" placeholder="Ej: MSCU1234567" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
-                    </div>
-
-                    <div>
-                        <label for="editOpResponsable" class="block font-semibold text-slate-700 mb-1">Responsable COMEX *</label>
-                        <select id="editOpResponsable" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="editOpNaviera" class="block font-semibold text-slate-700 mb-1">Naviera</label>
-                        <select id="editOpNaviera" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="editOpAgente" class="block font-semibold text-slate-700 mb-1">Agente de Carga</label>
-                        <select id="editOpAgente" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Campos de Despacho Firplak -->
-                <div class="pt-3 border-t border-slate-100">
-                    <span class="font-bold text-xs text-slate-800 uppercase tracking-wider block mb-3 flex items-center gap-1">
-                        <i data-lucide="package-check" class="w-3.5 h-3.5 text-blue-600"></i> Control y Despacho (Firplak)
-                    </span>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="editOpTipoFp" class="block font-semibold text-slate-700 mb-1">Tipo FP</label>
-                            <select id="editOpTipoFp" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                <option value="">-- Sin definir --</option>
-                                <option value="CONFIRMADO">CONFIRMADO</option>
-                                <option value="CANCELADO">CANCELADO</option>
+                            <label for="editOpCliente" class="block font-semibold text-slate-700 mb-1">Cliente *</label>
+                            <select id="editOpCliente" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
                             </select>
                         </div>
 
                         <div>
-                            <label for="editOpDecisionMes" class="block font-semibold text-slate-700 mb-1">Decisión del Mes</label>
-                            <select id="editOpDecisionMes" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                                <option value="">-- Sin definir --</option>
-                                <option value="FACTURAR">FACTURAR</option>
-                                <option value="NO FACTURAR">NO FACTURAR</option>
+                            <label for="editOpPaisDestino" class="block font-semibold text-slate-700 mb-1">País Destino *</label>
+                            <input type="text" id="editOpPaisDestino" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        </div>
+
+                        <div>
+                            <label for="editOpIncoterm" class="block font-semibold text-slate-700 mb-1">Incoterm *</label>
+                            <select id="editOpIncoterm" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                <option value="FOB">FOB</option>
+                                <option value="CIF">CIF</option>
+                                <option value="CFR">CFR</option>
+                                <option value="EXW">EXW</option>
+                                <option value="FCA">FCA</option>
+                                <option value="DAP">DAP</option>
+                                <option value="DDP">DDP</option>
+                                <option value="CIP">CIP</option>
                             </select>
                         </div>
 
                         <div>
-                            <label for="editOpOcupacion" class="block font-semibold text-slate-700 mb-1">Ocupación Contenedor (%)</label>
-                            <input type="number" step="0.01" min="0" max="150" id="editOpOcupacion" placeholder="Ej: 90 para 90%" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            <span class="text-xs text-slate-500">90 se almacena como 0.90</span>
+                            <label for="editOpModalidad" class="block font-semibold text-slate-700 mb-1">Modalidad *</label>
+                            <select id="editOpModalidad" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                                <option value="FCL">FCL</option>
+                                <option value="LCL">LCL</option>
+                                <option value="aéreo">Aéreo</option>
+                                <option value="courier">Courier</option>
+                            </select>
                         </div>
 
                         <div>
-                            <label for="editOpPorcentajeEntrega" class="block font-semibold text-slate-700 mb-1">% Entrega Planta (%)</label>
-                            <input type="number" step="0.01" min="0" max="100" id="editOpPorcentajeEntrega" placeholder="Ej: 100 para 100%" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                            <span class="text-xs text-slate-500">100 se almacena como 1.00</span>
+                            <label for="editOpResponsable" class="block font-semibold text-slate-700 mb-1">Responsable COMEX *</label>
+                            <select id="editOpResponsable" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Logística y embarque -->
+                <section class="fp-seccion fp-seccion-modal" aria-labelledby="editSecLogistica">
+                    <div class="fp-seccion-titulo">
+                        <span class="fp-paso fp-paso-suave">2</span>
+                        <div>
+                            <h4 id="editSecLogistica">Logística y embarque</h4>
+                            <p>Naviera, agente, contenedor, BL y despacho programado.</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="editOpNaviera" class="block font-semibold text-slate-700 mb-1">Naviera</label>
+                            <select id="editOpNaviera" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                            </select>
                         </div>
 
                         <div>
-                            <label for="editOpEstadoPlanta" class="block font-semibold text-slate-700 mb-1">Estado Planta</label>
-                            <input type="text" id="editOpEstadoPlanta" placeholder="Ej: Completada, En producción" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            <label for="editOpAgente" class="block font-semibold text-slate-700 mb-1">Agente de Carga</label>
+                            <select id="editOpAgente" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="editOpContenedor" class="block font-semibold text-slate-700 mb-1">Contenedor / Guía</label>
+                            <input type="text" id="editOpContenedor" placeholder="Ej: MSCU1234567" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono">
                         </div>
 
                         <div>
@@ -1358,13 +1277,8 @@
                             <label for="editOpFechaBl" class="block font-semibold text-slate-700 mb-1">Fecha BL</label>
                             <input type="date" id="editOpFechaBl" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
                         </div>
-
-                        <div class="sm:col-span-2">
-                            <label for="editOpMotonaveViaje" class="block font-semibold text-slate-700 mb-1">Motonave / Viaje (MN / VY)</label>
-                            <input type="text" id="editOpMotonaveViaje" placeholder="Ej: MAERSK HAMBURG / 2401" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        </div>
                     </div>
-                </div>
+                </section>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                     <button type="button" onclick="closeEditOperationModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition text-xs sm:text-sm">

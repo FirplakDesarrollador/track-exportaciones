@@ -462,6 +462,26 @@ function chipBookingReserva(op, h) {
         <i data-lucide="${icon}" class="w-3 h-3"></i>Book.</span>`;
 }
 
+// Etiquetas legibles para identificadores técnicos de reserva (no se muestran los valores crudos).
+function etiquetaHiloReserva(v) {
+    const vinculado = !(v === null || v === undefined || String(v).trim() === '');
+    return vinculado
+        ? '<span class="fp-badge fp-badge-ok"><i data-lucide="link" class="w-3 h-3"></i>Hilo vinculado</span>'
+        : '<span class="fp-badge fp-badge-neutro">Sin vincular</span>';
+}
+function etiquetaFuenteBooking(v) {
+    const s = (v === null || v === undefined) ? '' : String(v).trim();
+    if (!s) return '<span class="text-slate-500">Sin dato</span>';
+    const low = s.toLowerCase();
+    let label = 'Registrado';
+    if (low.startsWith('correo:')) label = 'Correo';
+    else if (low.startsWith('manual:')) {
+        const nombre = s.slice(s.indexOf(':') + 1).trim();
+        label = (nombre && nombre.length <= 20) ? 'Manual (' + nombre + ')' : 'Manual';
+    }
+    return '<span class="fp-badge fp-badge-neutro">' + escapeHtml(label) + '</span>';
+}
+
 // Tarjeta plegable «Reserva / Booking» del Detalle de FP.
 async function cargarSolicitudesReserva(operacionId) {
     try {
@@ -504,6 +524,7 @@ function renderReservaCard(op, solicitudes) {
         }
         filas.push(item('Descripción de mercancía', txt(op.descripcion_mercancia)));
     }
+    filas.push(item('Motonave / Viaje', (op.motonave_viaje === null || op.motonave_viaje === undefined || op.motonave_viaje === '') ? '<span class="text-slate-500">Sin asignar</span>' : escapeHtml(op.motonave_viaje)));
     filas.push(item('Fecha disponibilidad carga', op.fecha_disponibilidad_carga ? escapeHtml(fmtFecha(op.fecha_disponibilidad_carga)) : vacio));
     filas.push(item('Fecha programada despacho', op.fecha_programada_despacho ? escapeHtml(fmtFecha(op.fecha_programada_despacho)) : vacio));
     const url = urlSegura(op.carpeta_sharepoint_url);
@@ -513,12 +534,12 @@ function renderReservaCard(op, solicitudes) {
         filas.push(item('Estado de reserva', reservaBadge(estado)));
         filas.push(item('Canal', op.reserva_canal ? escapeHtml(RESERVA_CANALES[op.reserva_canal] || op.reserva_canal) : vacio));
         filas.push(item('Última gestión', op.reserva_ultima_gestion_at ? escapeHtml(fmtFechaHora(op.reserva_ultima_gestion_at)) : vacio));
-        filas.push(item('Hilo de correo', txt(op.reserva_hilo_correo)));
+        filas.push(item('Hilo de correo', etiquetaHiloReserva(op.reserva_hilo_correo)));
         filas.push(item('N° booking', txt(op.booking_numero)));
         filas.push(item('ETD booking', op.booking_etd ? escapeHtml(fmtFecha(op.booking_etd)) : vacio));
         filas.push(item('ETA booking', op.booking_eta ? escapeHtml(fmtFecha(op.booking_eta)) : vacio));
         filas.push(item('Cut-off', op.booking_cutoff_at ? escapeHtml(fmtFechaHora(op.booking_cutoff_at)) : vacio));
-        filas.push(item('Fuente booking', txt(op.booking_fuente)));
+        filas.push(item('Fuente booking', etiquetaFuenteBooking(op.booking_fuente)));
     }
     filas.push(item('Instrucciones de reserva', txt(op.instrucciones_reserva)));
 
@@ -537,6 +558,7 @@ function renderReservaCard(op, solicitudes) {
 
     cont.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${filas.join('')}</div>` + solHtml +
         `<div class="pt-2 flex justify-end"><button type="button" onclick="openHitoModal('booking')" class="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold">Editar Reserva / Booking</button></div>`;
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
 }
 
 // ---- Editor de equipos (solo FCL) dentro del modal Booking ----
@@ -574,7 +596,15 @@ function llenarModalReserva(op) {
     set('modalReservaDescripcion', op.descripcion_mercancia || '');
     set('modalReservaSharepoint', op.carpeta_sharepoint_url || '');
     set('modalReservaInstrucciones', op.instrucciones_reserva || '');
-    set('modalReservaHilo', op.reserva_hilo_correo || '');
+    // El hilo de correo no se edita desde el modal: solo se informa su estado (el ID técnico no se muestra).
+    const hiloInfo = document.getElementById('modalReservaHiloInfo');
+    if (hiloInfo) {
+        const vinculado = !(op.reserva_hilo_correo === null || op.reserva_hilo_correo === undefined || String(op.reserva_hilo_correo).trim() === '');
+        hiloInfo.innerHTML = vinculado
+            ? '<span class="fp-badge fp-badge-ok"><i data-lucide="link" class="w-3 h-3"></i>Vinculado automáticamente</span>'
+            : '<span class="fp-badge fp-badge-neutro">Sin vincular</span>';
+    }
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
     const eq = document.getElementById('modalReservaEquipos');
     if (eq) eq.classList.toggle('hidden', grupo !== 'fcl');
     const lcl = grupo === 'lcl_aereo';
@@ -618,7 +648,7 @@ function leerModalReserva(op) {
     if (sp && !urlSegura(sp)) return { error: 'El enlace de la carpeta SharePoint debe empezar por http:// o https://.' };
     cambios.carpeta_sharepoint_url = sp || null;
     cambios.instrucciones_reserva = val('modalReservaInstrucciones') || null;
-    cambios.reserva_hilo_correo = val('modalReservaHilo') || null;
+    // reserva_hilo_correo no se envía: el modal ya no lo edita, así nunca se borra ni se sobrescribe.
     if (grupo === 'fcl') {
         const s = serializarEquipos(leerFilasEquipos());
         if (s.error) return { error: s.error };
@@ -1232,12 +1262,13 @@ function resetNewOperationForm() {
         if (respSelect) respSelect.value = defaultRespId;
     }
 
-    ['newOpTipoFp', 'newOpDecisionMes', 'newOpOcupacion', 'newOpPorcentajeEntrega', 
-     'newOpEstadoPlanta', 'newOpFechaProgDespacho', 'newOpDocumentoTransporte', 
-     'newOpFechaBl', 'newOpMotonaveViaje'].forEach(id => {
+    ['newOpFechaProgDespacho', 'newOpDocumentoTransporte', 'newOpFechaBl'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
     });
+    // El bloque de datos logísticos opcionales vuelve a quedar cerrado.
+    const opcionales = document.getElementById('newOpLogisticaOpcional');
+    if (opcionales) opcionales.open = false;
 }
 
 async function handleCreateOperation(e) {
@@ -1257,16 +1288,12 @@ async function handleCreateOperation(e) {
         const fecha_modulacion = document.getElementById('newOpFechaModulacion').value;
         const tiene_fp = document.getElementById('newOpTieneFp').checked;
 
-        // Nuevos campos operacionales Firplak (todos opcionales)
-        const tipo_fp = document.getElementById('newOpTipoFp')?.value || null;
-        const decision_mes = document.getElementById('newOpDecisionMes')?.value || null;
-        const ocupacion_contenedor = parsePercentageForDb(document.getElementById('newOpOcupacion')?.value);
-        const porcentaje_entrega = parsePercentageForDb(document.getElementById('newOpPorcentajeEntrega')?.value);
-        const estado_planta = document.getElementById('newOpEstadoPlanta')?.value.trim() || null;
+        // Datos logísticos opcionales. Simplificación 24/12/2026: tipo_fp, decision_mes,
+        // ocupacion_contenedor, porcentaje_entrega, estado_planta y motonave_viaje ya no se
+        // diligencian en la interfaz y NO se envían, para no sobrescribir datos históricos.
         const fecha_programada_despacho = document.getElementById('newOpFechaProgDespacho')?.value || null;
         const documento_transporte = document.getElementById('newOpDocumentoTransporte')?.value.trim() || null;
         const fecha_bl = document.getElementById('newOpFechaBl')?.value || null;
-        const motonave_viaje = document.getElementById('newOpMotonaveViaje')?.value.trim() || null;
 
         if (!fp || !cliente_id || !pais_destino || !incoterm || !responsable_id || !fecha_modulacion) {
             showToast("Por favor completa los campos obligatorios.", "warning");
@@ -1288,15 +1315,9 @@ async function handleCreateOperation(e) {
             tiene_fp,
             fecha_modulacion,
             estado: 'activa',
-            tipo_fp,
-            decision_mes,
-            ocupacion_contenedor,
-            porcentaje_entrega,
-            estado_planta,
             fecha_programada_despacho,
             documento_transporte,
-            fecha_bl,
-            motonave_viaje
+            fecha_bl
         };
 
         const { data: opData, error: opError } = await supabaseClient
@@ -1437,26 +1458,13 @@ function renderOperationDetailView(op) {
     if (factEl) factEl.innerHTML = getFacturacionBadge(estadoFact);
 
     const setDet = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    setDet('detTipoFp', op.tipo_fp || 'Sin definir');
-    setDet('detDecisionMes', op.decision_mes || 'Sin definir');
 
     // N° BL y Fecha BL (el N° BL ya existe en documento_transporte)
     const blNum = op.documento_transporte || 'Sin N° BL';
     const blFecha = op.fecha_bl ? ` (${fmtFecha(op.fecha_bl)})` : '';
     setDet('detBlInfo', `${blNum}${blFecha}`);
 
-    // Motonave / Viaje
-    setDet('detMotonaveViaje', op.motonave_viaje || 'Sin asignar');
-
-    // Ocupación / Entrega
-    const ocupPct = op.ocupacion_contenedor != null 
-        ? `${(op.ocupacion_contenedor <= 1.5 ? op.ocupacion_contenedor * 100 : op.ocupacion_contenedor).toFixed(0)}% ocup.` 
-        : '-';
-    const entPct = op.porcentaje_entrega != null 
-        ? `${(op.porcentaje_entrega <= 1.5 ? op.porcentaje_entrega * 100 : op.porcentaje_entrega).toFixed(0)}% ent.` 
-        : '-';
-    const stPlanta = op.estado_planta ? ` [${op.estado_planta}]` : '';
-    setDet('detOcupacionEntrega', `${ocupPct} / ${entPct}${stPlanta}`);
+    // Motonave / Viaje se muestra únicamente dentro de la tarjeta «Reserva / Booking».
 
     // Estado Badge y Selector
     const statusBadge = document.getElementById('detEstadoBadge');
@@ -2250,27 +2258,10 @@ function openEditOperationModal() {
     setVal('editOpNaviera', op.naviera_id);
     setVal('editOpAgente', op.agente_carga_id);
 
-    // Campos operacionales Firplak
-    setVal('editOpTipoFp', op.tipo_fp);
-    setVal('editOpDecisionMes', op.decision_mes);
-
-    // Ocupación: si en BD está como 0.90, mostrar 90 para facilitar edición
-    const ocupVal = op.ocupacion_contenedor != null 
-        ? (op.ocupacion_contenedor <= 1.5 ? Math.round(op.ocupacion_contenedor * 10000) / 100 : op.ocupacion_contenedor)
-        : '';
-    setVal('editOpOcupacion', ocupVal);
-
-    // % Entrega: si en BD está como 1.00, mostrar 100 para facilitar edición
-    const entVal = op.porcentaje_entrega != null 
-        ? (op.porcentaje_entrega <= 1.5 ? Math.round(op.porcentaje_entrega * 10000) / 100 : op.porcentaje_entrega)
-        : '';
-    setVal('editOpPorcentajeEntrega', entVal);
-
-    setVal('editOpEstadoPlanta', op.estado_planta);
+    // Logística y embarque
     setVal('editOpFechaProgDespacho', op.fecha_programada_despacho);
     setVal('editOpDocumentoTransporte', op.documento_transporte);
     setVal('editOpFechaBl', op.fecha_bl);
-    setVal('editOpMotonaveViaje', op.motonave_viaje);
 
     const modal = document.getElementById('modalEditOperation');
     if (modal) modal.classList.remove('hidden');
@@ -2303,16 +2294,12 @@ async function handleConfirmEditOperation(e) {
             return;
         }
 
-        // Nuevos campos operacionales Firplak (todos opcionales)
-        const tipo_fp = document.getElementById('editOpTipoFp')?.value || null;
-        const decision_mes = document.getElementById('editOpDecisionMes')?.value || null;
-        const ocupacion_contenedor = parsePercentageForDb(document.getElementById('editOpOcupacion')?.value);
-        const porcentaje_entrega = parsePercentageForDb(document.getElementById('editOpPorcentajeEntrega')?.value);
-        const estado_planta = document.getElementById('editOpEstadoPlanta')?.value.trim() || null;
+        // Logística y embarque. Simplificación 24/12/2026: tipo_fp, decision_mes,
+        // ocupacion_contenedor, porcentaje_entrega, estado_planta y motonave_viaje NO se envían
+        // en el UPDATE, para no sobrescribir ni borrar datos históricos.
         const fecha_programada_despacho = document.getElementById('editOpFechaProgDespacho')?.value || null;
         const documento_transporte = document.getElementById('editOpDocumentoTransporte')?.value.trim() || null;
         const fecha_bl = document.getElementById('editOpFechaBl')?.value || null;
-        const motonave_viaje = document.getElementById('editOpMotonaveViaje')?.value.trim() || null;
 
         const updatePayload = {
             cliente_id,
@@ -2323,15 +2310,9 @@ async function handleConfirmEditOperation(e) {
             responsable_id,
             naviera_id,
             agente_carga_id,
-            tipo_fp,
-            decision_mes,
-            ocupacion_contenedor,
-            porcentaje_entrega,
-            estado_planta,
             fecha_programada_despacho,
             documento_transporte,
             fecha_bl,
-            motonave_viaje,
             updated_at: new Date().toISOString()
         };
 

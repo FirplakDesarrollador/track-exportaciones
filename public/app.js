@@ -116,9 +116,19 @@ const AppState = {
 };
 
 // ----------------------------------------------------------------------------
-// 3. COLORES Y SEMÁNTICA DE LAS 8 ETAPAS
+// 3. COLORES Y SEMÁNTICA DE LAS 9 ETAPAS
 // ----------------------------------------------------------------------------
+function ordenActual(op) {
+    const v = op ? op.etapa_actual_orden : null;
+    if (v === null || v === undefined || v === '') return 1;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 1;
+}
+function esPorConfirmar(op) { return !!op && ordenActual(op) === 0; }
+function esFantasma(op) { return !!op && op.estado === 'fantasma'; }
+
 const ETAPA_COLORS = {
+    0: { bg: 'bg-yellow-50', text: 'text-yellow-800', border: 'border-yellow-400 border-dashed', dot: 'bg-yellow-600' },
     1: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', dot: 'bg-blue-600' },
     2: { bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', dot: 'bg-indigo-600' },
     3: { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', dot: 'bg-purple-600' },
@@ -138,6 +148,7 @@ const ETAPA_COLORS = {
 // redondeado con margen. Para ajustar una alerta, cambia solo el número aquí.
 const UMBRALES_ESTANCAMIENTO = {
     diasPorEtapa: {
+        0: null, // Por confirmar: sin límite ni alertas.
         1: 7,   // Modulación final -> Pedido en SAP (OV). Histórico: casi siempre el mismo día.
         2: 30,  // Pedido en SAP -> Entregado a CEDI (producción). Mediana 19 d, P90 41 d.
         3: 14,  // Entregado a CEDI -> Despacho a puerto. Mediana 6 d, P90 14 d.
@@ -179,6 +190,9 @@ function diasSinMovimiento(op) {
 // Devuelve { nivel: 'ok' | 'atrasada' | 'sin_actualizar', dias, umbral }
 function evaluarEstancamiento(op) {
     const dias = diasSinMovimiento(op);
+    if (op && (esFantasma(op) || esPorConfirmar(op))) {
+        return { nivel: 'ok', dias, umbral: null, especial: esFantasma(op) ? 'fantasma' : 'por_confirmar' };
+    }
     const umbral = UMBRALES_ESTANCAMIENTO.diasPorEtapa[op && op.etapa_actual_orden];
     if (!op || op.estado !== 'activa' || umbral == null || dias < umbral) return { nivel: 'ok', dias, umbral };
     if (dias >= UMBRALES_ESTANCAMIENTO.diasSinActualizar) return { nivel: 'sin_actualizar', dias, umbral };
@@ -186,6 +200,12 @@ function evaluarEstancamiento(op) {
 }
 
 function badgeEstancamiento(ev) {
+    if (ev.especial === 'fantasma') {
+        return '<span class="text-xs text-slate-500 whitespace-nowrap" title="Pedido fantasma: no genera alertas">Sin alertas</span>';
+    }
+    if (ev.especial === 'por_confirmar') {
+        return '<span class="text-xs text-slate-600 whitespace-nowrap" title="Pedido por confirmar: no tiene límite de días">' + ev.dias + ' días · sin límite</span>';
+    }
     if (ev.nivel === 'atrasada') {
         return `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded border whitespace-nowrap bg-amber-50 text-amber-800 border-amber-200" title="Atrasada: supera el límite de ${ev.umbral} días para esta etapa">
             <i data-lucide="clock" class="w-3 h-3"></i> ${ev.dias} d · límite ${ev.umbral}</span>`;
@@ -246,7 +266,17 @@ function fmtUSD(v, decimales = 2) {
 // estado: 'cumplido' | 'pendiente' | 'atrasado' | 'no_aplica' | 'sin_dato' | 'sin_activar'
 function evaluarHitos(op) {
     const cfg = UMBRALES_ESTANCAMIENTO.hitos;
-    const etapa = op.etapa_actual_orden || 1;
+    const etapa = ordenActual(op);
+    if (esFantasma(op) || etapa === 0) {
+        const fantasma = esFantasma(op);
+        const detalle = fantasma ? 'Pedido fantasma: no genera alertas.' : 'Se activa al pasar a 1. Modulación final.';
+        const estado = fantasma ? 'no_aplica' : 'sin_activar';
+        return {
+            estibas: { estado, texto: 'Estibas', detalle },
+            booking: { estado, texto: 'Booking', detalle },
+            factura: { estado, texto: 'Factura', detalle }
+        };
+    }
     const hoy = new Date();
     const conColumnas = hitosColumnasDisponibles();
     // Tras el zarpe, o si la FP lleva 60+ días sin registros ("Sin actualizar"), lo que falte no alerta.
@@ -409,23 +439,30 @@ function renderHitosParalelos(op) {
     const h = evaluarHitos(op);
     const cfg = UMBRALES_ESTANCAMIENTO.hitos;
     const conColumnas = hitosColumnasDisponibles();
+    const inactivo = esFantasma(op) || esPorConfirmar(op);
     const carriles = [
-        { key: 'estibas', titulo: 'Estibas', ventana: 'Corre con etapas 2–3 (producción)', regla: `Pedirlas a Focolsa en ${cfg.estibas.diasHabiles} días hábiles desde el pedido confirmado.`, span: 'lg:col-start-2 lg:col-span-2', accion: conColumnas && op.estibas_requeridas !== false && !op.estibas_pedidas_at ? 'estibas' : null },
-        { key: 'booking', titulo: 'Booking', ventana: 'Corre con etapas 2–3, antes del cargue en CEDI', regla: `D-28 a D-21 del zarpe; obligatorio antes de la etapa ${cfg.booking.requeridoAntesDeEtapa}.`, span: 'lg:col-start-2 lg:col-span-2', accion: conColumnas && h.booking.estado !== 'no_aplica' ? 'booking' : null },
-        { key: 'factura', titulo: 'Factura y cartera', ventana: 'Después de la OV, antes del despacho a puerto', regla: `Factura vigente por OV antes de la etapa ${cfg.factura.requeridaAntesDeEtapa}. El saldo viene de REVISION CARTERA EXTERIOR.`, span: 'lg:col-start-2 lg:col-span-3', accion: null }
+        { key: 'estibas', titulo: 'Estibas', ventana: 'Corre con etapas 2–3 (producción)', regla: `Pedirlas a Focolsa en ${cfg.estibas.diasHabiles} días hábiles desde el pedido confirmado.`, desde: 2, hasta: 3, accion: conColumnas && op.estibas_requeridas !== false && !op.estibas_pedidas_at ? 'estibas' : null },
+        { key: 'booking', titulo: 'Booking', ventana: 'Corre con etapas 2–3, antes del cargue en CEDI', regla: `D-28 a D-21 del zarpe; obligatorio antes de la etapa ${cfg.booking.requeridoAntesDeEtapa}.`, desde: 2, hasta: 3, accion: conColumnas && h.booking.estado !== 'no_aplica' ? 'booking' : null },
+        { key: 'factura', titulo: 'Factura y cartera', ventana: 'Después de la OV, antes del despacho a puerto', regla: `Factura vigente por OV antes de la etapa ${cfg.factura.requeridaAntesDeEtapa}. El saldo viene de REVISION CARTERA EXTERIOR.`, desde: 2, hasta: 4, accion: null }
     ];
+    const etapas = AppState.catalogs.etapas || [];
+    const posicion = orden => {
+        const i = etapas.findIndex(e => Number(e.orden) === orden);
+        return i >= 0 ? i + 1 : orden + 1;
+    };
     cont.innerHTML = carriles.map(c => {
+        const inicio = posicion(c.desde), fin = posicion(c.hasta) + 1;
         const x = h[c.key]; const st = HITO_ESTILOS[x.estado] || HITO_ESTILOS.sin_dato;
         return `
-        <div class="grid grid-cols-1 lg:grid-cols-8 gap-3 items-stretch">
-            <div class="${c.span} border rounded-xl px-3 py-2 flex items-center justify-between gap-3 ${st.cls}">
+        <div class="fp-etapas-grid fp-hito-grid items-stretch" style="--fp-cols: ${etapas.length || 9}">
+            <div class="fp-hito-card border rounded-xl px-3 py-2 flex items-center justify-between gap-3 ${st.cls}" style="--fp-inicio: ${inicio}; --fp-fin: ${fin}">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 text-xs font-bold"><i data-lucide="${st.icon}" class="w-3.5 h-3.5"></i>${escapeHtml(c.titulo)} · ${HITO_ESTADO_TXT[x.estado]}${x.tarde ? ' (tarde)' : ''}</div>
                     <div class="text-xs mt-0.5">${escapeHtml(x.detalle || '')}</div>
                 </div>
-                ${c.accion ? `<button type="button" onclick="openHitoModal('${c.accion}')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold">Registrar</button>` : ''}
+                ${c.accion && !inactivo ? `<button type="button" onclick="openHitoModal('${c.accion}')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold">Registrar</button>` : ''}
             </div>
-            <div class="hidden lg:flex lg:col-span-3 items-center text-xs text-slate-500">${escapeHtml(c.ventana)}. ${escapeHtml(c.regla)}</div>
+            <div class="fp-hito-regla items-center text-xs text-slate-500" style="--fp-inicio: ${fin}">${escapeHtml(c.ventana)}. ${escapeHtml(c.regla)}</div>
         </div>`;
     }).join('') + (conColumnas ? '' : `<p class="text-xs text-slate-500">Estibas y booking se activan cuando se aplique la migración de hitos en Supabase. La factura ya usa los datos actuales.</p>`);
     if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
@@ -453,6 +490,7 @@ function closeHitoModal() { const m = document.getElementById('modalHito'); if (
 // Chip "Book." de la tabla principal: mismo tamaño y posición; solo cambian color y tooltip según reserva_estado.
 // Si la columna aún no existe en la respuesta, conserva el chip anterior.
 function chipBookingReserva(op, h) {
+    if (op && (esFantasma(op) || esPorConfirmar(op))) return chipHito(h, true);
     if (!op || !Object.prototype.hasOwnProperty.call(op, 'reserva_estado')) return chipHito(h, true);
     const estado = op.reserva_estado || 'sin_solicitar';
     const e = reservaEstadoInfo(estado);
@@ -876,6 +914,7 @@ async function loadAllCatalogs() {
 }
 
 function populateDropdowns() {
+    actualizarEtapaInicial();
     // Dropdowns en formulario Nueva Operación
     populateSelect('newOpCliente', AppState.catalogs.clientes, 'id', 'nombre', '-- Seleccionar Cliente --');
     populateSelect('newOpResponsable', AppState.catalogs.responsables, 'id', 'nombre', '-- Seleccionar responsable --');
@@ -1071,6 +1110,9 @@ function renderOperationsTable() {
                     ${!op.tiene_fp ? '<span class="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-800 rounded font-medium">Sin FP</span>' : ''}
                     <span class="whitespace-nowrap">${escapeHtml(op.fp)}</span>
                 </div>
+                <div class="mt-1.5"><select class="fp-cambio-rapido fp-cambio-estado fp-estado-${escapeHtml(op.estado)}" data-cambio-estado="${escapeHtml(op.id)}" aria-label="Cambiar estado de ${escapeHtml(op.fp)}" title="Cambiar estado">
+                    ${ESTADOS_FP.map(e => '<option value="' + e.value + '"' + (e.value === op.estado ? ' selected' : '') + '>' + e.label + '</option>').join('')}
+                </select></div>
             </td>
             <td class="px-4 py-3.5">
                 <div class="font-medium text-slate-800">${escapeHtml(op.cliente?.nombre || 'N/A')}</div>
@@ -1086,10 +1128,12 @@ function renderOperationsTable() {
                 ${op.contenedor ? escapeHtml(op.contenedor) : '<span class="text-slate-500">Sin asignar</span>'}
             </td>
             <td class="px-4 py-3.5">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${etapaCfg.bg} ${etapaCfg.text} border ${etapaCfg.border}">
-                    <span class="w-1.5 h-1.5 rounded-full ${etapaCfg.dot}"></span>
-                    ${escapeHtml(op.etapa_actual_orden)}. ${escapeHtml(op.etapa_actual_nombre)}
-                </span>
+                <div class="fp-etapa-control ${etapaCfg.bg} ${etapaCfg.text} border ${etapaCfg.border}">
+                    <span>${escapeHtml(etiquetaEtapa(ordenActual(op)))}</span>
+                    <select class="fp-etapa-overlay" data-cambio-etapa="${escapeHtml(op.id)}" aria-label="Cambiar etapa de ${escapeHtml(op.fp)}" title="${escapeHtml(etiquetaEtapa(ordenActual(op)))}">
+                    ${opcionesEtapasHtml(ordenActual(op))}
+                </select>
+                </div>
             </td>
             <td class="px-2 py-3.5">
                 ${chipsHitos(op)}
@@ -1110,8 +1154,9 @@ function renderOperationsTable() {
             </td>
         `;
 
+        enlazarCambiosRapidos(tr, op);
         tr.addEventListener('click', (e) => {
-            if (e.target.tagName !== 'BUTTON' && !e.target.closest('button')) {
+            if (e.target.tagName !== 'BUTTON' && !e.target.closest('button, select, option, input, textarea, label, [data-cambio-etapa], [data-cambio-estado]')) {
                 viewOperationDetail(op.id);
             }
         });
@@ -1170,7 +1215,7 @@ function handleSoloActivasChange(checked) {
     renderOperationsTable();
 }
 
-function handleFilterChange() {
+function handleFilterChange(ev) {
     AppState.filters.search = document.getElementById('filterSearch')?.value || '';
     AppState.filters.etapa = document.getElementById('filterEtapa')?.value || '';
     AppState.filters.responsable = document.getElementById('filterResponsable')?.value || '';
@@ -1179,7 +1224,10 @@ function handleFilterChange() {
 
     const soloActivasCheckbox = document.getElementById('filterSoloActivas');
     if (soloActivasCheckbox) {
-        if (AppState.filters.estado && AppState.filters.estado !== 'activa') {
+        if (!AppState.filters.estado && ev && ev.target && ev.target.id === 'filterEstado') {
+            soloActivasCheckbox.checked = false;
+            AppState.filters.soloActivas = false;
+        } else if (AppState.filters.estado && AppState.filters.estado !== 'activa') {
             soloActivasCheckbox.checked = false;
             AppState.filters.soloActivas = false;
         } else if (AppState.filters.estado === 'activa') {
@@ -1192,7 +1240,7 @@ function handleFilterChange() {
 }
 
 function updateGlobalCounters() {
-    const ops = AppState.operations;
+    const ops = AppState.operations.filter(o => !esFantasma(o));
     const total = ops.length;
     const activas = ops.filter(o => o.estado === 'activa').length;
     const cerradas = ops.filter(o => o.estado === 'cerrada').length;
@@ -1245,9 +1293,34 @@ function toggleTieneFp(checkbox) {
     }
 }
 
+function etapaInicialSeleccionada() {
+    const sel = document.querySelector('input[name="newOpEtapaInicial"]:checked');
+    return sel && sel.value === '0' ? 0 : 1;
+}
+
+function actualizarEtapaInicial() {
+    const disponible = (AppState.catalogs.etapas || []).some(e => Number(e.orden) === 0);
+    const cero = document.getElementById('newOpEtapa0');
+    const uno = document.getElementById('newOpEtapa1');
+    if (cero) {
+        cero.disabled = !disponible;
+        if (!disponible && cero.checked && uno) uno.checked = true;
+    }
+    const etapa = etapaInicialSeleccionada();
+    const aviso = document.getElementById('newOpEtapaAviso');
+    if (aviso) aviso.classList.toggle('hidden', disponible);
+    const label = document.getElementById('newOpFechaModulacionLabel');
+    if (label) label.textContent = etapa === 0 ? 'Fecha de registro (Etapa 0) *' : 'Fecha de Modulación (Etapa 1) *';
+    const header = document.getElementById('newOpEtapaHeader');
+    if (header) header.textContent = etapa === 0 ? 'La etapa 0 queda registrada al crear la FP' : 'La etapa 1 queda registrada al crear la FP';
+}
+
 function resetNewOperationForm() {
     const form = document.getElementById('formNewOperation');
     if (form) form.reset();
+    const uno = document.getElementById('newOpEtapa1');
+    if (uno) uno.checked = true;
+    actualizarEtapaInicial();
     initDateInputs();
     
     const tieneFpCheck = document.getElementById('newOpTieneFp');
@@ -1301,6 +1374,11 @@ async function handleCreateOperation(e) {
             return;
         }
 
+        const etapaInicial = etapaInicialSeleccionada();
+        if (etapaInicial === 0 && !(AppState.catalogs.etapas || []).some(e => Number(e.orden) === 0)) {
+            throw new Error('La etapa 0. Por confirmar aún no está disponible.');
+        }
+
         // Datos de la operación
         const opPayload = {
             fp,
@@ -1319,6 +1397,11 @@ async function handleCreateOperation(e) {
             documento_transporte,
             fecha_bl
         };
+        // El disparador de la base registra el historial inicial según este valor.
+        if (etapaInicial === 0) {
+            opPayload.etapa_actual_orden = 0;
+            opPayload.etapa_actual_nombre = 'Por confirmar';
+        }
 
         const { data: opData, error: opError } = await supabaseClient
             .from('operaciones')
@@ -1356,7 +1439,7 @@ async function handleCreateOperation(e) {
             }
         }
 
-        showToast(`¡Operación ${fp} creada con éxito! Etapa 1 inicializada.`, "success");
+        showToast(`¡Operación ${fp} creada con éxito! ${etapaInicial === 0 ? 'Etapa 0. Por confirmar inicializada.' : 'Etapa 1 inicializada.'}`, "success");
         await loadOperations();
         viewOperationDetail(opData.id);
 
@@ -1472,10 +1555,34 @@ function renderOperationDetailView(op) {
         const statusColors = {
             activa: 'bg-blue-100 text-blue-800 border-blue-200',
             cerrada: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-            bloqueada: 'bg-rose-100 text-rose-800 border-rose-200'
+            bloqueada: 'bg-rose-100 text-rose-800 border-rose-200',
+            fantasma: 'fp-badge-fantasma'
         };
         statusBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${statusColors[op.estado] || statusColors.activa}`;
-        statusBadge.textContent = op.estado;
+        statusBadge.textContent = esFantasma(op) ? 'Fantasma' : op.estado;
+    }
+
+    const avisoEspecial = document.getElementById('detAvisoEspecial');
+    if (avisoEspecial) {
+        if (esFantasma(op)) {
+            avisoEspecial.className = 'fp-aviso fp-aviso-fantasma';
+            avisoEspecial.textContent = 'Pedido fantasma: no cuenta en las FP activas ni genera alertas. Puede cambiar su etapa con el selector de Etapa o volver a Activa si fue un error.';
+        } else if (esPorConfirmar(op)) {
+            avisoEspecial.className = 'fp-aviso fp-aviso-confirmar';
+            avisoEspecial.textContent = 'Pedido por confirmar: no genera alertas de atraso. Los hitos de estibas, booking y factura se activan al pasar a 1. Modulación final.';
+        } else {
+            avisoEspecial.className = 'hidden';
+            avisoEspecial.textContent = '';
+        }
+    }
+    const btnOv = document.getElementById('btnAgregarOvDetalle');
+    if (btnOv) btnOv.classList.remove('hidden');
+
+    const etapaSelect = document.getElementById('detChangeStageSelect');
+    if (etapaSelect) {
+        etapaSelect.innerHTML = opcionesEtapasHtml(ordenActual(op));
+        etapaSelect.value = String(ordenActual(op));
+        etapaSelect.dataset.cambioEtapa = op.id;
     }
 
     const statusSelect = document.getElementById('detChangeStatusSelect');
@@ -1503,7 +1610,7 @@ function renderTimelineStepper(op) {
     container.innerHTML = '';
 
     const etapas = AppState.catalogs.etapas;
-    const historial = op.historial || [];
+    const historial = (op.historial || []).filter(h => h.vigente !== false && h.etapa && Number(h.etapa.orden) <= ordenActual(op));
 
     // Mapear qué etapas están registradas.
     // Regla: mostrar siempre la fila más recientemente INSERTADA (created_at más alto),
@@ -1511,29 +1618,35 @@ function renderTimelineStepper(op) {
     const stageMap = {};
     historial.forEach(h => {
         const ord = h.etapa?.orden;
-        if (ord) {
+        if (ord !== null && ord !== undefined) {
             if (!stageMap[ord] || new Date(h.created_at) >= new Date(stageMap[ord].created_at)) {
                 stageMap[ord] = h;
             }
         }
     });
 
-    const maxOrdenRegistrado = op.etapa_actual_orden || 1;
+    const maxOrdenRegistrado = ordenActual(op);
     const siguienteOrdenPendiente = maxOrdenRegistrado < 8 ? maxOrdenRegistrado + 1 : null;
 
     // Contenedor principal de pasos
     const wrapper = document.createElement('div');
-    wrapper.className = "grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-3 relative";
+    wrapper.className = "fp-etapas-grid relative";
+    wrapper.style.setProperty('--fp-cols', String(etapas.length || 9));
 
     etapas.forEach(etapa => {
         const ord = etapa.orden;
-        const isCompleted = ord < maxOrdenRegistrado || (ord === 8 && maxOrdenRegistrado === 8);
+        // Las FP creadas directamente en etapa 1 no pasaron por la etapa 0.
+        const omitida = ord === 0 && maxOrdenRegistrado > 0 && !stageMap[0];
+        const saltada = ord > 0 && ord < maxOrdenRegistrado && !stageMap[ord] &&
+            (op.historial || []).some(h => h.vigente === false || (h.registrado_por && h.etapa && Number(h.etapa.orden) > ord));
+        const isCompleted = !omitida && !saltada && (ord < maxOrdenRegistrado || (ord === 8 && maxOrdenRegistrado === 8));
         const isCurrent = ord === maxOrdenRegistrado && !(ord === 8 && op.estado === 'cerrada');
-        const isNext = ord === siguienteOrdenPendiente;
+        const isNext = ord === siguienteOrdenPendiente && !esFantasma(op);
         const regInfo = stageMap[ord];
 
         const card = document.createElement('div');
-        card.className = `p-3 rounded-xl border flex flex-col justify-between transition relative ${
+        card.dataset.etapa = String(ord);
+        card.className = `fp-etapa-card p-3 rounded-xl border flex flex-col justify-between transition relative ${
             isCurrent ? 'bg-blue-50/70 border-blue-400 ring-2 ring-blue-300 ring-offset-1 stage-active-pulse' :
             isCompleted ? 'bg-emerald-50/50 border-emerald-300' :
             isNext ? 'bg-white border-dashed border-blue-300 shadow-sm' :
@@ -1542,7 +1655,7 @@ function renderTimelineStepper(op) {
 
         card.innerHTML = `
             <div>
-                <div class="flex items-center justify-between mb-2">
+                <div class="fp-etapa-head flex items-center justify-between mb-2">
                     <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                         isCompleted ? 'bg-emerald-600 text-white' :
                         isCurrent ? 'bg-blue-600 text-white' :
@@ -1556,7 +1669,7 @@ function renderTimelineStepper(op) {
                         isCurrent ? 'text-blue-700 font-bold' :
                         isNext ? 'text-blue-600' : 'text-slate-500'
                     }">
-                        ${isCompleted ? 'Completada' : isCurrent ? 'Actual' : isNext ? 'Siguiente' : 'Pendiente'}
+                        ${omitida ? 'No requerida' : saltada ? 'Sin registro' : isCompleted ? 'Completada' : isCurrent ? (esFantasma(op) ? 'Detenida' : 'Actual') : isNext ? 'Siguiente' : 'Pendiente'}
                     </span>
                 </div>
                 <h4 class="text-xs font-bold text-slate-800 leading-snug line-clamp-2">${escapeHtml(etapa.nombre)}</h4>
@@ -1565,7 +1678,7 @@ function renderTimelineStepper(op) {
             <div class="mt-3 pt-2 border-t border-slate-200/60 text-xs">
                 ${regInfo ? `
                     <div class="text-slate-700 font-medium">${escapeHtml(fmtFecha(regInfo.fecha))}</div>
-                    <div class="text-xs text-slate-500 truncate">${ord === 2 ? 'Vía Orden de Venta (OV)' : `Por: ${escapeHtml(regInfo.responsable?.nombre || 'COMEX')}`}</div>
+                    <div class="text-xs text-slate-500 truncate">${ord === 2 && !regInfo.registrado_por ? 'Vía Orden de Venta (OV)' : `Por: ${escapeHtml(regInfo.responsable?.nombre || 'COMEX')}`}</div>
                     ${ord !== 2 ? `
                         <button onclick="openCorrectStageModal(${ord}, '${etapa.nombre}', '${regInfo.fecha}', '${regInfo.id}')" class="mt-2 text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition flex items-center gap-1 w-full justify-center">
                             <i data-lucide="edit-3" class="w-3 h-3"></i> Corregir fecha
@@ -1580,7 +1693,7 @@ function renderTimelineStepper(op) {
                         Registrar
                     </button>
                 `) : `
-                    <span class="text-slate-500 italic">En espera</span>
+                    <span class="text-slate-500 italic">${omitida ? 'Inicio en etapa 1' : saltada ? 'Etapa omitida' : esFantasma(op) ? 'Detenida' : 'En espera'}</span>
                 `}
             </div>
         `;
@@ -1593,7 +1706,7 @@ function renderTimelineStepper(op) {
     // Botón principal de Registrar Siguiente Etapa en la cabecera del stepper
     const mainActionBtn = document.getElementById('btnRegistrarSiguienteEtapa');
     if (mainActionBtn) {
-        if (siguienteOrdenPendiente && op.estado === 'activa') {
+        if (siguienteOrdenPendiente !== null && op.estado === 'activa') {
             const proxEtapa = etapas.find(e => e.orden === siguienteOrdenPendiente);
             mainActionBtn.classList.remove('hidden');
             if (siguienteOrdenPendiente === 2) {
@@ -1632,8 +1745,9 @@ function renderHistoryTable(historial) {
 
     sorted.forEach((h, idx) => {
         const tr = document.createElement('tr');
-        tr.className = "border-b border-slate-100 hover:bg-slate-50 text-xs";
-        const cfg = ETAPA_COLORS[h.etapa?.orden] || ETAPA_COLORS[1];
+        const revertida = h.vigente === false;
+        tr.className = "border-b border-slate-100 hover:bg-slate-50 text-xs" + (revertida ? " fp-historial-revertido" : "");
+        const cfg = revertida ? { bg: 'bg-slate-100', text: 'text-slate-500' } : (ETAPA_COLORS[h.etapa?.orden] || ETAPA_COLORS[1]);
 
         tr.innerHTML = `
             <td class="px-4 py-2.5 font-medium text-slate-600">
@@ -1643,12 +1757,13 @@ function renderHistoryTable(historial) {
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold ${cfg.bg} ${cfg.text}">
                     ${escapeHtml(h.etapa?.orden)}. ${escapeHtml(h.etapa?.nombre)}
                 </span>
+                ${revertida ? '<span class="fp-revertida" title="' + escapeHtml('Revertida' + (h.revertido_at ? ' el ' + fmtFechaHora(h.revertido_at) : '') + (h.revertido_por ? ' por ' + h.revertido_por : '')) + '">Revertida</span>' : ''}
             </td>
             <td class="px-4 py-2.5 font-semibold text-slate-800">
                 ${escapeHtml(fmtFecha(h.fecha))}
             </td>
             <td class="px-4 py-2.5 text-slate-700">
-                ${escapeHtml(h.responsable?.nombre || 'N/A')}
+                ${escapeHtml(h.responsable?.nombre || h.registrado_por || 'N/A')}
             </td>
             <td class="px-4 py-2.5 text-slate-600 max-w-xs truncate" title="${escapeHtml(h.observaciones || '')}">
                 ${h.observaciones ? escapeHtml(h.observaciones) : '<span class="text-slate-500 italic">Sin observaciones</span>'}
@@ -1656,6 +1771,11 @@ function renderHistoryTable(historial) {
         `;
         tbody.appendChild(tr);
     });
+}
+
+function bloqueoOv(op) {
+    // Se puede registrar la OV; la base de datos no avanza automáticamente FP fantasma ni en etapa 0.
+    return '';
 }
 
 function renderOvSection(pedidos) {
@@ -1668,9 +1788,9 @@ function renderOvSection(pedidos) {
             <div class="text-center py-8 text-slate-500 border border-dashed border-slate-200 rounded-xl space-y-2">
                 <i data-lucide="file-question" class="w-7 h-7 mx-auto text-slate-300"></i>
                 <p class="text-xs">No hay Órdenes de Venta (OV) registradas.</p>
-                <button onclick="openAddOvModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
-                    + Registrar Primera OV
-                </button>
+                ${bloqueoOv(AppState.selectedOperation)
+                    ? '<p class="text-xs text-slate-500">' + escapeHtml(bloqueoOv(AppState.selectedOperation)) + '</p>'
+                    : '<button onclick="openAddOvModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">+ Registrar Primera OV</button>'}
             </div>
         `;
         if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
@@ -1868,6 +1988,8 @@ async function handleConfirmRegisterStage(e) {
 // 9.1 GESTIÓN DE ÓRDENES DE VENTA (OV)
 // ============================================================================
 function openAddOvModal() {
+    const bloqueo = bloqueoOv(AppState.selectedOperation);
+    if (bloqueo) { showToast(bloqueo, 'warning'); return; }
     const numInput = document.getElementById('modalOvNumber');
     const dateInput = document.getElementById('modalOvDate');
     const notesInput = document.getElementById('modalOvNotes');
@@ -1895,6 +2017,8 @@ function closeAddSapOrderModal() {
 async function handleConfirmAddOv(e) {
     e.preventDefault();
     if (!AppState.selectedOperationId) return;
+    const bloqueo = bloqueoOv(AppState.selectedOperation);
+    if (bloqueo) { showToast(bloqueo, 'warning'); return; }
 
     showLoading(true);
     try {
@@ -2007,8 +2131,195 @@ async function handleConfirmAddFactura(e) {
     }
 }
 
+
+// ----------------------------------------------------------------------------
+// CAMBIO DIRECTO DE ETAPA Y ESTADO (ficha y tabla)
+// ----------------------------------------------------------------------------
+const ESTADOS_FP = [
+    { value: 'activa', label: 'Activa' },
+    { value: 'cerrada', label: 'Cerrada' },
+    { value: 'bloqueada', label: 'Bloqueada' },
+    { value: 'fantasma', label: 'Fantasma' }
+];
+let cambioEtapaPendiente = null;
+let cambioEtapaGuardando = false;
+
+function fechaHoyBogota() {
+    const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const p = Object.fromEntries(partes.map(x => [x.type, x.value]));
+    return p.year + '-' + p.month + '-' + p.day;
+}
+
+function opcionesEtapasHtml(actual) {
+    return (AppState.catalogs.etapas || []).map(e =>
+        '<option value="' + escapeHtml(e.orden) + '"' + (Number(e.orden) === Number(actual) ? ' selected' : '') + '>' +
+        escapeHtml(e.orden) + '. ' + escapeHtml(e.nombre) + '</option>'
+    ).join('');
+}
+
+function etiquetaEtapa(orden) {
+    const e = (AppState.catalogs.etapas || []).find(x => Number(x.orden) === Number(orden));
+    return String(orden) + '. ' + (e ? e.nombre : '');
+}
+
+function buscarOperacionCambio(id) {
+    if (AppState.selectedOperation && AppState.selectedOperation.id === id && AppState.activeTab === 'detail') return AppState.selectedOperation;
+    return (AppState.operations || []).find(o => o.id === id) ||
+        (AppState.selectedOperation && AppState.selectedOperation.id === id ? AppState.selectedOperation : null);
+}
+
+function restaurarSelectoresEtapa(id) {
+    const op = buscarOperacionCambio(id);
+    if (!op) return;
+    document.querySelectorAll('[data-cambio-etapa]').forEach(sel => {
+        if (sel.dataset.cambioEtapa === String(id)) sel.value = String(ordenActual(op));
+    });
+}
+
+function solicitarCambioEtapa(id, valor) {
+    const op = buscarOperacionCambio(id);
+    if (!op) return;
+    const actual = ordenActual(op);
+    const destino = Number(valor);
+    if (valor === '' || !Number.isInteger(destino) || destino === actual) {
+        restaurarSelectoresEtapa(id);
+        return;
+    }
+    const retrocede = destino < actual;
+    cambioEtapaPendiente = { id, actual, destino };
+    document.getElementById('cambiarEtapaFp').textContent = op.fp + (op.cliente?.nombre ? ' · ' + op.cliente.nombre : '');
+    document.getElementById('cambiarEtapaDesde').textContent = etiquetaEtapa(actual);
+    document.getElementById('cambiarEtapaHasta').textContent = etiquetaEtapa(destino);
+
+    const dir = document.getElementById('cambiarEtapaDireccion');
+    dir.className = 'fp-cambio-direccion ' + (retrocede ? 'fp-cambio-retrocede' : 'fp-cambio-avanza');
+    dir.textContent = retrocede ? 'Retrocede' : 'Avanza';
+
+    const avisos = [];
+    if (retrocede) avisos.push('Las etapas posteriores a ' + etiquetaEtapa(destino) + ' quedarán marcadas como revertidas en el historial. No se borrará ningún registro.');
+    else if (destino > actual + 1) avisos.push('La FP pasará directamente a la etapa elegida, sin registrar las etapas intermedias.');
+    if (destino === 8) {
+        if (op.estado === 'fantasma' || op.estado === 'bloqueada') avisos.push('La FP conservará su estado ' + (op.estado === 'fantasma' ? 'Fantasma' : 'Bloqueada') + '.');
+        else avisos.push('Al llegar a la etapa final, la FP quedará Cerrada.');
+    } else if (actual === 8 && op.estado === 'cerrada') {
+        avisos.push('La FP volverá al estado Activa.');
+    }
+    const aviso = document.getElementById('cambiarEtapaAviso');
+    aviso.textContent = avisos.join(' ');
+    aviso.classList.toggle('hidden', avisos.length === 0);
+
+    document.getElementById('cambiarEtapaFecha').value = fechaHoyBogota();
+    document.getElementById('cambiarEtapaNota').value = '';
+    const err = document.getElementById('cambiarEtapaError');
+    err.textContent = '';
+    err.classList.add('hidden');
+    document.getElementById('modalCambiarEtapa').classList.remove('hidden');
+    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
+}
+
+function closeCambiarEtapaModal() {
+    if (cambioEtapaGuardando) return;
+    const pendiente = cambioEtapaPendiente;
+    cambioEtapaPendiente = null;
+    document.getElementById('modalCambiarEtapa').classList.add('hidden');
+    if (pendiente) restaurarSelectoresEtapa(pendiente.id);
+}
+
+async function refrescarOperacionCambiada(id) {
+    await loadOperations();
+    if (AppState.activeTab === 'detail' && AppState.selectedOperationId === id) {
+        await loadOperationDetail(id);
+    } else if (AppState.selectedOperation && AppState.selectedOperation.id === id) {
+        // Evitar mostrar datos anteriores si luego se vuelve a la ficha.
+        AppState.selectedOperation = null;
+        AppState.selectedOperationId = null;
+    }
+}
+
+async function handleConfirmCambiarEtapa(ev) {
+    ev.preventDefault();
+    if (!cambioEtapaPendiente || cambioEtapaGuardando) return;
+    const p = cambioEtapaPendiente;
+    const fecha = document.getElementById('cambiarEtapaFecha').value;
+    const nota = document.getElementById('cambiarEtapaNota').value.trim();
+    const err = document.getElementById('cambiarEtapaError');
+    if (!fecha) {
+        err.textContent = 'Seleccione la fecha del cambio.';
+        err.classList.remove('hidden');
+        return;
+    }
+    const btn = document.getElementById('cambiarEtapaConfirmar');
+    cambioEtapaGuardando = true;
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
+    try {
+        const responsable = AppState.currentUser ? getResponsibleIdByName(AppState.currentUser) : null;
+        const { error } = await supabaseClient.rpc('cambiar_etapa_operacion', {
+            p_operacion_id: p.id,
+            p_etapa_orden: p.destino,
+            p_fecha: fecha,
+            p_nota: nota || null,
+            p_responsable_id: responsable || null,
+            p_etapa_esperada: p.actual
+        });
+        if (error) throw error;
+        cambioEtapaGuardando = false;
+        cambioEtapaPendiente = null;
+        document.getElementById('modalCambiarEtapa').classList.add('hidden');
+        await refrescarOperacionCambiada(p.id);
+        showToast('Etapa actualizada a ' + etiquetaEtapa(p.destino) + '.', 'success');
+    } catch (e) {
+        console.error('Error al cambiar etapa:', e);
+        err.textContent = e.message || 'No fue posible cambiar la etapa.';
+        err.classList.remove('hidden');
+    } finally {
+        cambioEtapaGuardando = false;
+        btn.disabled = false;
+        btn.textContent = 'Confirmar cambio';
+    }
+}
+
+async function cambiarEstadoRapido(id, nuevo, select) {
+    const op = (AppState.operations || []).find(o => o.id === id);
+    if (!op || !ESTADOS_FP.some(e => e.value === nuevo)) return;
+    if (op.estado === nuevo) return;
+    select.disabled = true;
+    try {
+        const { data, error } = await supabaseClient
+            .from('operaciones')
+            .update({ estado: nuevo, updated_at: new Date().toISOString() })
+            .eq('id', id)
+            .select('id');
+        if (error) throw error;
+        if (!data || data.length === 0) throw new Error('No se actualizó la FP.');
+        await refrescarOperacionCambiada(id);
+        const label = ESTADOS_FP.find(e => e.value === nuevo).label;
+        const visible = filterOperations(AppState.operations).some(o => o.id === id);
+        showToast(op.fp + ': estado cambiado a ' + label + '.' + (visible ? '' : ' Puede encontrarla con el filtro de estado.'), 'success');
+    } catch (e) {
+        console.error('Error al cambiar estado:', e);
+        select.disabled = false;
+        select.value = op.estado;
+        showToast('Error al cambiar estado.', 'error');
+    }
+}
+
+function enlazarCambiosRapidos(tr, op) {
+    tr.querySelectorAll('[data-cambio-etapa], [data-cambio-estado]').forEach(sel => {
+        ['click', 'mousedown', 'pointerdown', 'keydown', 'dblclick'].forEach(tipo => {
+            sel.addEventListener(tipo, e => e.stopPropagation());
+        });
+        sel.addEventListener('change', e => {
+            e.stopPropagation();
+            if (sel.hasAttribute('data-cambio-etapa')) solicitarCambioEtapa(op.id, sel.value);
+            else cambiarEstadoRapido(op.id, sel.value, sel);
+        });
+    });
+}
+
 async function handleStatusChange(newStatus) {
     if (!AppState.selectedOperationId) return;
+    if (!['activa', 'cerrada', 'bloqueada', 'fantasma'].includes(newStatus)) return;
     showLoading(true);
     try {
         const { error } = await supabaseClient
@@ -2022,6 +2333,10 @@ async function handleStatusChange(newStatus) {
         await loadOperations();
     } catch (e) {
         console.error("Error al actualizar estado:", e);
+        if (AppState.selectedOperation) {
+            const sel = document.getElementById('detChangeStatusSelect');
+            if (sel) sel.value = AppState.selectedOperation.estado;
+        }
         showToast("Error al cambiar estado.", "error");
     } finally {
         showLoading(false);
@@ -2071,7 +2386,7 @@ function closeCorrectStageModal() {
 
 async function handleConfirmCorrectStage(e) {
     e.preventDefault();
-    if (!AppState.selectedOperationId || !currentCorrectTargetStage) return;
+    if (!AppState.selectedOperationId || currentCorrectTargetStage === null || currentCorrectTargetStage === undefined) return;
 
     showLoading(true);
     try {
@@ -2377,6 +2692,14 @@ async function loadDashboardMetrics() {
         if (!factErr && vFact) {
             facturadosSinDespachar = vFact;
         }
+
+        // Las FP fantasma se consultan en la tabla, pero no entran en los indicadores.
+        metricasOps = metricasOps.filter(m => !esFantasma(m));
+        const fpsFantasma = new Set((AppState.operations || []).filter(esFantasma).map(o => o.fp));
+        facturadosSinDespachar = facturadosSinDespachar.filter(r => {
+            const op = (AppState.operations || []).find(o => o.fp === r.fp);
+            return !fpsFantasma.has(r.fp) && !(op && esPorConfirmar(op));
+        });
 
         renderDashboardLeadTimes(metricasOps);
         renderNavierasAndAgentesMetrics(metricasOps);

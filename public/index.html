@@ -58,7 +58,7 @@
 
                 <!-- Resumen Rápido de KPIs Globales -->
                 <div class="hidden md:flex items-center gap-1.5 text-xs">
-                    <div class="flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-700 rounded-lg font-medium">
+                    <div class="flex items-center gap-1.5 px-3 py-1 bg-slate-100 text-slate-700 rounded-lg font-medium" title="No incluye pedidos fantasma">
                         <span class="text-slate-600">Total:</span>
                         <span id="statTotalOps" class="font-bold">0</span>
                     </div>
@@ -189,10 +189,11 @@
 
                         <div class="flex items-center gap-1.5">
                             <span class="text-slate-500 font-medium">Estado específico:</span>
-                            <select id="filterEstado" aria-label="Estado específico" onchange="handleFilterChange()" class="bg-white px-2.5 py-1 border border-slate-200 rounded-lg font-semibold text-slate-700 focus:outline-none cursor-pointer">
+                            <select id="filterEstado" aria-label="Estado específico" onchange="handleFilterChange(event)" class="bg-white px-2.5 py-1 border border-slate-200 rounded-lg font-semibold text-slate-700 focus:outline-none cursor-pointer">
                                 <option value="activa" selected>Activas</option>
                                 <option value="cerrada">Cerradas</option>
                                 <option value="bloqueada">Bloqueadas</option>
+                                <option value="fantasma">Fantasma</option>
                                 <option value="">Todos los Estados</option>
                             </select>
                         </div>
@@ -210,7 +211,7 @@
                     <table class="w-full text-left text-xs sm:text-sm">
                         <thead class="bg-slate-50/80 text-slate-500 uppercase text-xs font-bold tracking-wide border-b border-slate-200">
                             <tr>
-                                <th scope="col" class="px-4 py-3.5">FP</th>
+                                <th scope="col" class="px-4 py-3.5">FP / Estado</th>
                                 <th scope="col" class="px-4 py-3.5">Cliente y destino</th>
                                 <th scope="col" class="px-4 py-3.5">Modalidad e Incoterm</th>
                                 <th scope="col" class="px-4 py-3.5">Contenedor / Guía</th>
@@ -239,12 +240,26 @@
                         <h2 class="text-xl font-extrabold text-slate-900">Registrar nueva FP de exportación</h2>
                         <p class="text-xs text-slate-500">Completa los datos esenciales. Los datos logísticos puedes agregarlos ahora o después.</p>
                     </div>
-                    <span class="px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold border border-blue-200">
+                    <span id="newOpEtapaHeader" class="px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold border border-blue-200">
                         La etapa 1 queda registrada al crear la FP
                     </span>
                 </div>
 
                 <form id="formNewOperation" onsubmit="handleCreateOperation(event)" class="space-y-6">
+                    <fieldset class="fp-etapa-inicial">
+                        <legend>Etapa inicial *</legend>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="fp-opcion-etapa fp-opcion-confirmar" for="newOpEtapa0">
+                                <input type="radio" id="newOpEtapa0" name="newOpEtapaInicial" value="0" onchange="actualizarEtapaInicial()">
+                                <span><strong>0. Por confirmar</strong><small>Pedido aún no confirmado. Queda visible, sin alertas ni hitos activos.</small></span>
+                            </label>
+                            <label class="fp-opcion-etapa fp-opcion-normal" for="newOpEtapa1">
+                                <input type="radio" id="newOpEtapa1" name="newOpEtapaInicial" value="1" checked onchange="actualizarEtapaInicial()">
+                                <span><strong>1. Modulación final</strong><small>Pedido confirmado. Inicia el flujo operativo normal.</small></span>
+                            </label>
+                        </div>
+                        <p id="newOpEtapaAviso" class="hidden text-xs text-amber-800 mt-2">La etapa 0. Por confirmar aún no está disponible en la base de datos.</p>
+                    </fieldset>
                     
                     <!-- TOGGLE "¿TIENE FP?" -->
                     <div class="p-4 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
@@ -367,7 +382,7 @@
 
                             <!-- Fecha de Modulación -->
                             <div>
-                                <label for="newOpFechaModulacion" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Modulación (Etapa 1) *</label>
+                                <label id="newOpFechaModulacionLabel" for="newOpFechaModulacion" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Modulación (Etapa 1) *</label>
                                 <input type="date" id="newOpFechaModulacion" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
                             </div>
                         </div>
@@ -488,11 +503,17 @@
                     </button>
 
                     <div class="flex items-center gap-1.5 text-xs">
+                        <label for="detChangeStageSelect" class="text-slate-500 font-medium">Etapa:</label>
+                        <select id="detChangeStageSelect" aria-label="Etapa de la FP" onchange="solicitarCambioEtapa(AppState.selectedOperationId, this.value)" class="px-2.5 py-1.5 border border-blue-200 rounded-xl font-bold text-slate-800 focus:outline-none bg-white cursor-pointer"></select>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 text-xs">
                         <span class="text-slate-500 font-medium">Estado:</span>
                         <select id="detChangeStatusSelect" aria-label="Estado de la FP" onchange="handleStatusChange(this.value)" class="px-2.5 py-1.5 border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none bg-slate-50 cursor-pointer">
                             <option value="activa">Activa</option>
                             <option value="cerrada">Cerrada</option>
                             <option value="bloqueada">Bloqueada</option>
+                            <option value="fantasma">Fantasma</option>
                         </select>
                     </div>
 
@@ -502,6 +523,8 @@
                     </button>
                 </div>
             </div>
+
+            <div id="detAvisoEspecial" class="hidden" role="status"></div>
 
             <!-- Ficha de datos principales de la FP -->
             <div class="bg-white px-5 py-4 sm:px-6 rounded-2xl border border-slate-200 shadow-sm">
@@ -548,12 +571,12 @@
                 </div>
             </div>
 
-            <!-- LÍNEA DE TIEMPO VISUAL: 8 ETAPAS -->
+            <!-- LÍNEA DE TIEMPO VISUAL: 9 ETAPAS (0 a 8) -->
             <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex items-center justify-between">
                     <div>
-                        <h3 class="font-extrabold text-base text-slate-900">Etapas de la FP (8)</h3>
-                        <p class="text-xs text-slate-500">Las etapas se registran en orden: solo se puede registrar la siguiente.</p>
+                        <h3 class="font-extrabold text-base text-slate-900">Etapas de la FP (9)</h3>
+                        <p class="text-xs text-slate-500">Puede avanzar o retroceder a cualquier etapa con el selector de Etapa. Cada cambio queda en el historial.</p>
                     </div>
                 </div>
 
@@ -620,7 +643,7 @@
                             </h4>
                             <p class="text-xs text-slate-500">OV de esta FP y sus facturas</p>
                         </div>
-                        <button onclick="openAddOvModal()" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                        <button id="btnAgregarOvDetalle" onclick="openAddOvModal()" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
                             <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar OV
                         </button>
                     </div>
@@ -924,6 +947,43 @@
     <!-- ====================================================================== -->
     <!-- MODAL: REGISTRAR SIGUIENTE ETAPA -->
     <!-- ====================================================================== -->
+    <div id="modalCambiarEtapa" role="dialog" aria-modal="true" aria-labelledby="modalCambiarEtapaTitulo" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                    <h3 id="modalCambiarEtapaTitulo" class="font-bold text-base text-slate-900">Cambiar etapa</h3>
+                    <p id="cambiarEtapaFp" class="text-xs text-slate-500 mt-0.5"></p>
+                </div>
+                <button type="button" onclick="closeCambiarEtapaModal()" class="text-slate-500 hover:text-slate-600" aria-label="Cerrar">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="fp-cambio-resumen">
+                <div class="fp-cambio-ruta"><span>Actual</span><strong id="cambiarEtapaDesde"></strong></div>
+                <span id="cambiarEtapaDireccion" class="fp-cambio-direccion"></span>
+                <div class="fp-cambio-ruta"><span>Nueva</span><strong id="cambiarEtapaHasta"></strong></div>
+            </div>
+            <p id="cambiarEtapaAviso" class="hidden text-xs text-slate-600"></p>
+
+            <form onsubmit="handleConfirmCambiarEtapa(event)" class="space-y-4 text-xs sm:text-sm">
+                <div>
+                    <label for="cambiarEtapaFecha" class="block font-semibold text-slate-700 mb-1">Fecha *</label>
+                    <input type="date" id="cambiarEtapaFecha" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                </div>
+                <div>
+                    <label for="cambiarEtapaNota" class="block font-semibold text-slate-700 mb-1">Nota (opcional)</label>
+                    <textarea id="cambiarEtapaNota" rows="2" placeholder="Motivo o detalle del cambio" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                </div>
+                <p id="cambiarEtapaError" role="alert" class="hidden text-xs font-semibold text-rose-700"></p>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeCambiarEtapaModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition">Cancelar</button>
+                    <button type="submit" id="cambiarEtapaConfirmar" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-md shadow-blue-500/20 transition disabled:opacity-60">Confirmar cambio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="modalRegisterStage" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">

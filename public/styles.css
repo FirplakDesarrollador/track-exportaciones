@@ -130,3 +130,138 @@ html { scroll-padding-top: 9rem; }
 .fp-badge-ok { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .fp-badge-neutro { background: #f1f5f9; border-color: #e2e8f0; color: #475569; }
 .fp-solo-lectura { display: flex; align-items: center; min-height: 2.375rem; padding: 0.25rem 0; }
+
+/* Etapa 0 y estado Fantasma (28/12/2026) */
+.fp-badge-fantasma { display: inline-flex; align-items: center; padding: 0.125rem 0.625rem; border-radius: 9999px; border: 1px solid #6d28d9; background: #6d28d9; color: #ffffff; font-size: 0.75rem; font-weight: 700; line-height: 1.25rem; white-space: nowrap; }
+.fp-aviso { padding: 0.75rem 1rem; border-radius: 0.75rem; border: 1px solid; font-size: 0.8125rem; font-weight: 500; }
+.fp-aviso-fantasma { background: #f5f3ff; border-color: #c4b5fd; color: #5b21b6; }
+.fp-aviso-confirmar { background: #fefce8; border-color: #facc15; color: #854d0e; }
+.fp-etapa-inicial { border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.75rem 1rem 1rem; }
+.fp-etapa-inicial legend { padding: 0 0.375rem; font-size: 0.875rem; font-weight: 700; color: #0f172a; }
+.fp-opcion-etapa { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.875rem; border: 2px solid #e2e8f0; border-radius: 0.75rem; cursor: pointer; background: #fff; }
+.fp-opcion-etapa input { margin-top: 0.2rem; width: 1rem; height: 1rem; flex: none; }
+.fp-opcion-etapa strong { display: block; font-size: 0.875rem; color: #0f172a; }
+.fp-opcion-etapa small { display: block; margin-top: 0.125rem; font-size: 0.75rem; line-height: 1.25rem; color: #475569; }
+.fp-opcion-confirmar:has(input:checked) { border-color: #ca8a04; background: #fefce8; }
+.fp-opcion-normal:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
+.fp-opcion-etapa:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+
+.fp-etapas-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; position: relative; }
+.fp-hito-regla { display: none; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .fp-etapas-grid:not(.fp-hito-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  main:has(> #tab-detail:not(.hidden)) { max-width: 1600px; }
+  .fp-etapas-grid { grid-template-columns: repeat(var(--fp-cols, 9), minmax(0, 1fr)); gap: 0.5rem; }
+  .fp-etapa-card { padding: 0.625rem 0.5rem; min-width: 0; }
+  .fp-etapa-head { flex-direction: column; align-items: flex-start; gap: 0.375rem; }
+  .fp-etapa-head > span:last-child { letter-spacing: 0.01em; }
+  .fp-etapa-card h4 { display: block; overflow: visible; overflow-wrap: break-word; }
+  .fp-etapa-card button { padding-left: 0.25rem; padding-right: 0.25rem; }
+  .fp-hito-card { grid-column: var(--fp-inicio) / var(--fp-fin); flex-wrap: wrap; min-width: 0; }
+  .fp-hito-regla { display: flex; grid-column: var(--fp-inicio) / -1; min-width: 0; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .fp-hito-card { padding-left: 0.5rem; padding-right: 0.5rem; }
+}
+@media (min-width: 1024px) {
+  body:has(#tab-detail:not(.hidden)) > header > div { max-width: 1600px; }
+}
+@media (min-width: 1400px) {
+  body:has(#tab-operations:not(.hidden)) > header > div,
+  main:has(> #tab-operations:not(.hidden)) { max-width: 1600px; }
+  .fp-etapa-tabla { white-space: nowrap; }
+}
+#operationsTableBody tr > td:nth-child(2) { min-width: 9rem; }
+
+/* Cambio directo de etapa y estado */
+.fp-cambio-rapido {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.375rem 1.5rem 0.375rem 0.5rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.4rem center;
+  background-size: 12px;
+  text-overflow: ellipsis;
+}
+.fp-cambio-etapa { width: 100%; min-width: 10.5rem; max-width: 14rem; }
+.fp-cambio-estado { width: 6.5rem; }
+.fp-cambio-rapido option { background: #fff; color: #0f172a; }
+.fp-cambio-rapido:disabled { opacity: .6; cursor: wait; }
+.fp-estado-activa { background-color: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+.fp-estado-cerrada { background-color: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.fp-estado-bloqueada { background-color: #fff1f2; border-color: #fecdd3; color: #9f1239; }
+.fp-estado-fantasma { background-color: #ede9fe; border-color: #8b5cf6; color: #5b21b6; }
+
+@media (min-width: 1024px) {
+  #tab-operations table th,
+  #tab-operations table tbody td { padding-left: 0.5rem; padding-right: 0.5rem; }
+  #operationsTableBody tr > td:nth-child(2) { min-width: 8rem; }
+}
+@media (max-width: 1279px) {
+  #tab-detail #detChangeStageSelect { max-width: 13rem; }
+}
+
+.fp-cambio-resumen { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: .625rem; padding: .75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: .75rem; }
+.fp-cambio-ruta span { display: block; font-size: .75rem; color: #64748b; margin-bottom: .125rem; }
+.fp-cambio-ruta strong { display: block; font-size: .8125rem; line-height: 1.25rem; color: #0f172a; }
+.fp-cambio-direccion { display: inline-flex; padding: .125rem .5rem; border-radius: 9999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.fp-cambio-avanza { background: #dbeafe; color: #1e40af; }
+.fp-cambio-retrocede { background: #fef3c7; color: #92400e; }
+.fp-historial-revertido td { background: #f8fafc; color: #64748b; }
+.fp-revertida { display: inline-flex; margin-left: .375rem; padding: .125rem .5rem; border: 1px solid #fcd34d; border-radius: 9999px; background: #fffbeb; color: #92400e; font-size: .75rem; font-weight: 700; }
+
+.fp-etapa-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 10rem;
+  max-width: 14rem;
+  min-height: 2rem;
+  padding: .375rem 1.5rem .375rem .5rem;
+  border-radius: .5rem;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .4rem center;
+  background-size: 12px;
+}
+.fp-etapa-overlay { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.fp-etapa-overlay option { background: #fff; color: #0f172a; }
+.fp-etapa-control:focus-within { outline: 2px solid #2563eb; outline-offset: 2px; }
+@media (min-width: 1280px) {
+  body:has(#tab-operations:not(.hidden)) > header > div,
+  main:has(> #tab-operations:not(.hidden)) { max-width: 1600px; }
+  #operationsTableBody tr > td:nth-child(2) { min-width: 9rem; }
+}
+
+#historyTableBody td,
+table:has(#historyTableBody) th {
+  padding-left: .5rem;
+  padding-right: .5rem;
+}
+#historyTableBody td:last-child {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  min-width: 9rem;
+}
+#historyTableBody td:nth-child(4) { overflow-wrap: anywhere; }
+@media (min-width: 1440px) {
+  .fp-etapa-control { min-width: 12.5rem; }
+}

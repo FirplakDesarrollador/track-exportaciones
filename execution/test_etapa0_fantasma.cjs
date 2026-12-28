@@ -14,7 +14,7 @@ const context = {
   MutationObserver: class { observe() {} disconnect() {} }
 };
 vm.createContext(context);
-vm.runInContext(source + '\nthis.api={AppState,ordenActual,evaluarEstancamiento,evaluarHitos,filterOperations,bloqueoOv,chipsHitos,solicitarCambioEtapa,closeCambiarEtapaModal,handleConfirmCambiarEtapa,cambiarEstadoRapido,enlazarCambiosRapidos,opcionesEtapasHtml,setClient: c => { supabaseClient = c; }};', context);
+vm.runInContext(source + '\nthis.api={AppState,ordenActual,evaluarEstancamiento,evaluarHitos,filterOperations,chipsHitos,solicitarCambioEtapa,closeCambiarEtapaModal,handleConfirmCambiarEtapa,cambiarEstadoRapido,enlazarCambiosRapidos,opcionesEtapasHtml,setClient: c => { supabaseClient = c; }};', context);
 const api = context.api;
 
 function op(extra = {}) {
@@ -50,7 +50,6 @@ test('Fantasma no genera alertas en ninguna etapa', () => {
     assert.equal(api.evaluarEstancamiento(o).nivel, 'ok');
     const h = api.evaluarHitos(o);
     for (const k of ['estibas', 'booking', 'factura']) assert.equal(h[k].estado, 'no_aplica');
-    assert.equal(api.bloqueoOv(o), '');
   }
 });
 

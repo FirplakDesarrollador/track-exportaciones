@@ -172,7 +172,7 @@ const UMBRALES_ESTANCAMIENTO = {
         // diasAntesEtd días para el ETD programado.
         booking: { requeridoAntesDeEtapa: 3, diasAntesEtd: 21, noAplicaModalidades: ['terrestre', 'courier'] },
         // Factura: la decide el cierre de mes y es requisito de los documentos de aduana (D-4/5).
-        // Atrasada si la FP ya llegó a esta etapa con OV sin factura vigente.
+        // Atrasada si la FP ya llegó a esta etapa sin factura final vigente.
         factura: { requeridaAntesDeEtapa: 4 },
         // Después del zarpe (etapa 6) los hitos que falten no generan alerta: se muestran como
         // "sin registro" (son FP antiguas o cargadas antes de estos campos).
@@ -294,7 +294,7 @@ function evaluarHitos(op) {
         const vence = op.estibas_vence_at ? new Date(op.estibas_vence_at) : sumarDiasHabiles(op.estibas_inicio_at, cfg.estibas.diasHabiles);
         const atrasado = hoy > vence && !despuesZarpe;
         res.estibas = { estado: atrasado ? 'atrasado' : 'pendiente', texto: 'Estibas', detalle: `Plazo desde ${fmtFechaCorta(op.estibas_inicio_at)}; vence ${fmtFechaCorta(vence)} (${cfg.estibas.diasHabiles} días hábiles).` };
-    } else res.estibas = { estado: 'sin_dato', texto: 'Estibas', detalle: etapa >= 2 ? 'Sin correo de Ventas Internas registrado.' : 'Inicia con el pedido confirmado (OV).' };
+    } else res.estibas = { estado: 'sin_dato', texto: 'Estibas', detalle: etapa >= 2 ? 'Sin correo de Ventas Internas registrado.' : 'Inicia con el pedido confirmado.' };
 
     // --- Booking
     const modal = String(op.modalidad || '').toLowerCase();
@@ -313,18 +313,17 @@ function evaluarHitos(op) {
     }
 
     // --- Factura (usa facturas existentes) y cartera (saldo_usd de REVISION CARTERA EXTERIOR)
-    const pedidos = op.pedidos || [];
-    const estFact = calcularEstadoFacturacion(op);
-    const vigentes = pedidos.flatMap(p => facturasVigentes(p));
+    const vigentes = facturasVigentes(op);
     const saldo = vigentes.reduce((a, f) => a + (parseFloat(f.saldo_usd) || 0), 0);
     const conSaldo = vigentes.some(f => f.saldo_usd != null);
     const cartera = conSaldo ? (saldo > 0.5 ? `Saldo por cobrar ${fmtUSD(saldo)}` : 'Sin saldo en cartera') : '';
-    if (pedidos.length === 0) res.factura = { estado: 'sin_dato', texto: 'Factura', detalle: 'Aún sin OV.' };
-    else if (estFact === 'FACTURADA') res.factura = { estado: 'cumplido', texto: 'Factura', detalle: `${vigentes.length} factura${vigentes.length === 1 ? '' : 's'} vigente${vigentes.length === 1 ? '' : 's'}.${cartera ? ' ' + cartera + '.' : ''}`, saldo: conSaldo ? saldo : null };
-    else {
+    if (vigentes.length > 0) {
+        const total = totalFacturadoUsd(op);
+        res.factura = { estado: 'cumplido', texto: 'Factura', detalle: `${vigentes.length} factura${vigentes.length === 1 ? '' : 's'} final${vigentes.length === 1 ? '' : 'es'}${total > 0 ? ' · ' + fmtUSD(total) : ''}.${cartera ? ' ' + cartera + '.' : ''}`, saldo: conSaldo ? saldo : null };
+    } else {
         const atrasado = etapa >= cfg.factura.requeridaAntesDeEtapa && !despuesZarpe;
         res.factura = { estado: atrasado ? 'atrasado' : (despuesZarpe ? 'sin_dato' : 'pendiente'), texto: 'Factura',
-            detalle: `${estFact === 'PARCIAL' ? 'Facturación parcial' : 'OV sin factura'}${atrasado ? ': se necesita antes del despacho a puerto.' : despuesZarpe ? ': no hay factura registrada.' : '.'}${cartera ? ' ' + cartera + '.' : ''}` };
+            detalle: `Sin factura final registrada${atrasado ? ': se necesita antes del despacho a puerto.' : '.'}${cartera ? ' ' + cartera + '.' : ''}` };
     }
     return res;
 }
@@ -443,7 +442,7 @@ function renderHitosParalelos(op) {
     const carriles = [
         { key: 'estibas', titulo: 'Estibas', ventana: 'Corre con etapas 2–3 (producción)', regla: `Pedirlas a Focolsa en ${cfg.estibas.diasHabiles} días hábiles desde el pedido confirmado.`, desde: 2, hasta: 3, accion: conColumnas && op.estibas_requeridas !== false && !op.estibas_pedidas_at ? 'estibas' : null },
         { key: 'booking', titulo: 'Booking', ventana: 'Corre con etapas 2–3, antes del cargue en CEDI', regla: `D-28 a D-21 del zarpe; obligatorio antes de la etapa ${cfg.booking.requeridoAntesDeEtapa}.`, desde: 2, hasta: 3, accion: conColumnas && h.booking.estado !== 'no_aplica' ? 'booking' : null },
-        { key: 'factura', titulo: 'Factura y cartera', ventana: 'Después de la OV, antes del despacho a puerto', regla: `Factura vigente por OV antes de la etapa ${cfg.factura.requeridaAntesDeEtapa}. El saldo viene de REVISION CARTERA EXTERIOR.`, desde: 2, hasta: 4, accion: null }
+        { key: 'factura', titulo: 'Factura y cartera', ventana: 'Antes del despacho a puerto', regla: `Factura final vigente antes de la etapa ${cfg.factura.requeridaAntesDeEtapa}. El saldo viene de REVISION CARTERA EXTERIOR.`, desde: 2, hasta: 4, accion: null }
     ];
     const etapas = AppState.catalogs.etapas || [];
     const posicion = orden => {
@@ -560,26 +559,21 @@ function renderReservaCard(op, solicitudes) {
             filas.push(item('Volumen (m³)', num(op.volumen_m3, '')));
             filas.push(item('Bultos', txt(op.bultos)));
         }
-        filas.push(item('Descripción de mercancía', txt(op.descripcion_mercancia)));
     }
     filas.push(item('Motonave / Viaje', (op.motonave_viaje === null || op.motonave_viaje === undefined || op.motonave_viaje === '') ? '<span class="text-slate-500">Sin asignar</span>' : escapeHtml(op.motonave_viaje)));
     filas.push(item('Fecha disponibilidad carga', op.fecha_disponibilidad_carga ? escapeHtml(fmtFecha(op.fecha_disponibilidad_carga)) : vacio));
     filas.push(item('Fecha programada despacho', op.fecha_programada_despacho ? escapeHtml(fmtFecha(op.fecha_programada_despacho)) : vacio));
-    const url = urlSegura(op.carpeta_sharepoint_url);
-    filas.push(item('Carpeta SharePoint', url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline">Abrir carpeta</a>` : vacio));
 
     if (grupo !== 'no_aplica') {
         filas.push(item('Estado de reserva', reservaBadge(estado)));
         filas.push(item('Canal', op.reserva_canal ? escapeHtml(RESERVA_CANALES[op.reserva_canal] || op.reserva_canal) : vacio));
         filas.push(item('Última gestión', op.reserva_ultima_gestion_at ? escapeHtml(fmtFechaHora(op.reserva_ultima_gestion_at)) : vacio));
-        filas.push(item('Hilo de correo', etiquetaHiloReserva(op.reserva_hilo_correo)));
         filas.push(item('N° booking', txt(op.booking_numero)));
         filas.push(item('ETD booking', op.booking_etd ? escapeHtml(fmtFecha(op.booking_etd)) : vacio));
         filas.push(item('ETA booking', op.booking_eta ? escapeHtml(fmtFecha(op.booking_eta)) : vacio));
         filas.push(item('Cut-off', op.booking_cutoff_at ? escapeHtml(fmtFechaHora(op.booking_cutoff_at)) : vacio));
         filas.push(item('Fuente booking', etiquetaFuenteBooking(op.booking_fuente)));
     }
-    filas.push(item('Instrucciones de reserva', txt(op.instrucciones_reserva)));
 
     let solHtml = '';
     if (grupo !== 'no_aplica') {
@@ -631,17 +625,6 @@ function llenarModalReserva(op) {
     set('modalReservaPeso', op.peso_bruto_kg ?? '');
     set('modalReservaVolumen', op.volumen_m3 ?? '');
     set('modalReservaBultos', op.bultos || '');
-    set('modalReservaDescripcion', op.descripcion_mercancia || '');
-    set('modalReservaSharepoint', op.carpeta_sharepoint_url || '');
-    set('modalReservaInstrucciones', op.instrucciones_reserva || '');
-    // El hilo de correo no se edita desde el modal: solo se informa su estado (el ID técnico no se muestra).
-    const hiloInfo = document.getElementById('modalReservaHiloInfo');
-    if (hiloInfo) {
-        const vinculado = !(op.reserva_hilo_correo === null || op.reserva_hilo_correo === undefined || String(op.reserva_hilo_correo).trim() === '');
-        hiloInfo.innerHTML = vinculado
-            ? '<span class="fp-badge fp-badge-ok"><i data-lucide="link" class="w-3 h-3"></i>Vinculado automáticamente</span>'
-            : '<span class="fp-badge fp-badge-neutro">Sin vincular</span>';
-    }
     if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
     const eq = document.getElementById('modalReservaEquipos');
     if (eq) eq.classList.toggle('hidden', grupo !== 'fcl');
@@ -681,12 +664,8 @@ function leerModalReserva(op) {
         cambios.volumen_m3 = vol === '' ? null : Number(vol);
         cambios.bultos = val('modalReservaBultos') || null;
     }
-    cambios.descripcion_mercancia = val('modalReservaDescripcion') || null;
-    const sp = val('modalReservaSharepoint');
-    if (sp && !urlSegura(sp)) return { error: 'El enlace de la carpeta SharePoint debe empezar por http:// o https://.' };
-    cambios.carpeta_sharepoint_url = sp || null;
-    cambios.instrucciones_reserva = val('modalReservaInstrucciones') || null;
-    // reserva_hilo_correo no se envía: el modal ya no lo edita, así nunca se borra ni se sobrescribe.
+    // descripcion_mercancia, carpeta_sharepoint_url, reserva_hilo_correo e instrucciones_reserva no se muestran
+    // ni se envían desde el modal: los valores guardados en la base de datos quedan intactos.
     if (grupo === 'fcl') {
         const s = serializarEquipos(leerFilasEquipos());
         if (s.error) return { error: s.error };
@@ -992,7 +971,7 @@ async function loadOperations() {
                 responsable:responsables!responsable_id(id, nombre),
                 naviera:navieras(id, nombre),
                 agente:agentes_carga(id, nombre),
-                pedidos:pedidos_sap(id, numero_ov, valor, facturas(id, numero_factura, valor_usd, saldo_usd, fecha_factura, estado))
+                facturas(id, numero_factura, valor_usd, saldo_usd, fecha_factura, estado, operacion_id)
             `)
             .order('created_at', { ascending: false });
 
@@ -1016,23 +995,38 @@ function esFacturaVigente(f) {
     return !!f && f.estado !== 'anulada_nc';
 }
 
-function facturasVigentes(p) {
-    return ((p && p.facturas) || []).filter(esFacturaVigente);
+// Facturas finales de la FP, leídas directo por facturas.operacion_id.
+// Compatibilidad: si una respuesta antigua trae las facturas dentro de las OV, también se leen.
+function facturasDeOperacion(op) {
+    if (!op) return [];
+    if (Array.isArray(op.facturas)) return op.facturas;
+    return (op.pedidos || []).flatMap(p => (p && p.facturas) || []);
+}
+
+function facturasVigentes(op) {
+    // Acepta la operación (nuevo) o una OV antigua con sus facturas.
+    const lista = op && Array.isArray(op.facturas) ? op.facturas
+        : (op && Array.isArray(op.pedidos)) ? facturasDeOperacion(op)
+        : [];
+    return lista.filter(esFacturaVigente);
+}
+
+function totalFacturadoUsd(op) {
+    return facturasVigentes(op).reduce((acc, f) => acc + (parseFloat(f.valor_usd) || 0), 0);
 }
 
 function calcularEstadoFacturacion(op) {
-    const pedidos = op.pedidos || [];
-    if (!pedidos || pedidos.length === 0) {
-        return 'PENDIENTE';
-    }
-    const ovsConFactura = pedidos.filter(p => facturasVigentes(p).length > 0).length;
-    if (ovsConFactura === 0) {
-        return 'PENDIENTE';
-    }
-    if (ovsConFactura === pedidos.length) {
-        return 'FACTURADA';
-    }
-    return 'PARCIAL';
+    return facturasVigentes(op).length > 0 ? 'FACTURADA' : 'PENDIENTE';
+}
+
+// Fecha de modulación = fecha vigente de la Etapa 1 (Modulación final) en el historial.
+// Devuelve null si la FP está en etapa 0 o no tiene Etapa 1 vigente.
+function fechaModulacionEtapa1(op) {
+    if (!op || ordenActual(op) === 0) return null;
+    const regs = (op.historial || []).filter(h => h.vigente !== false && h.etapa && Number(h.etapa.orden) === 1);
+    if (regs.length === 0) return null;
+    regs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    return regs[0].fecha || null;
 }
 
 function getFacturacionBadge(estado) {
@@ -1099,10 +1093,9 @@ function renderOperationsTable() {
         // Estilo de Etapa
         const etapaCfg = ETAPA_COLORS[op.etapa_actual_orden] || ETAPA_COLORS[1];
 
-        // Total SAP
-        const totalSap = (op.pedidos || []).reduce((acc, p) => acc + (parseFloat(p.valor) || 0), 0);
-        const cantSap = (op.pedidos || []).length;
-        const estadoFact = calcularEstadoFacturacion(op);
+        // Facturas finales de la FP
+        const cantFact = facturasVigentes(op).length;
+        const totalFact = totalFacturadoUsd(op);
 
         tr.innerHTML = `
             <td class="px-4 py-3.5 font-semibold text-slate-900">
@@ -1144,8 +1137,8 @@ function renderOperationsTable() {
                 </div>
             </td>
             <td class="px-3 py-3.5 text-sm text-slate-700">
-                <div class="text-xs font-medium whitespace-nowrap">${cantSap > 0 ? `${cantSap} OV` : '<span class="text-slate-500">0</span>'}</div>
-                ${totalSap > 0 ? `<div class="text-xs text-slate-500 whitespace-nowrap">${fmtUSD(totalSap)}</div>` : ''}
+                <div class="text-xs font-medium whitespace-nowrap">${cantFact > 0 ? `${cantFact} fact.` : '<span class="text-slate-500">0</span>'}</div>
+                ${totalFact > 0 ? `<div class="text-xs text-slate-500 whitespace-nowrap">${fmtUSD(totalFact)}</div>` : ''}
             </td>
             <td class="px-3 py-3.5 text-right">
                 <button onclick="viewOperationDetail('${escapeJsAttr(op.id)}')" class="px-3 py-1.5 text-xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition inline-flex items-center gap-1 whitespace-nowrap">
@@ -1195,8 +1188,8 @@ function filterOperations(ops) {
             const containerMatch = (op.contenedor || '').toLowerCase().includes(searchLow);
             const blMatch = (op.documento_transporte || '').toLowerCase().includes(searchLow);
             const mnMatch = (op.motonave_viaje || '').toLowerCase().includes(searchLow);
-            const sapMatch = (op.pedidos || []).some(p => ((p.numero_ov || p.numero_pedido_sap || '')).toLowerCase().includes(searchLow));
-            if (!fpMatch && !clientMatch && !containerMatch && !blMatch && !mnMatch && !sapMatch) return false;
+            const facturaMatch = facturasDeOperacion(op).some(f => String(f.numero_factura || '').toLowerCase().includes(searchLow));
+            if (!fpMatch && !clientMatch && !containerMatch && !blMatch && !mnMatch && !facturaMatch) return false;
         }
 
         return true;
@@ -1309,10 +1302,8 @@ function actualizarEtapaInicial() {
     const etapa = etapaInicialSeleccionada();
     const aviso = document.getElementById('newOpEtapaAviso');
     if (aviso) aviso.classList.toggle('hidden', disponible);
-    const label = document.getElementById('newOpFechaModulacionLabel');
-    if (label) label.textContent = etapa === 0 ? 'Fecha de registro (Etapa 0) *' : 'Fecha de Modulación (Etapa 1) *';
     const header = document.getElementById('newOpEtapaHeader');
-    if (header) header.textContent = etapa === 0 ? 'La etapa 0 queda registrada al crear la FP' : 'La etapa 1 queda registrada al crear la FP';
+    if (header) header.textContent = etapa === 0 ? 'La etapa 0 queda registrada hoy al crear la FP' : 'La etapa 1 queda registrada hoy al crear la FP';
 }
 
 function resetNewOperationForm() {
@@ -1358,7 +1349,6 @@ async function handleCreateOperation(e) {
         const responsable_id = document.getElementById('newOpResponsable').value;
         const naviera_id = document.getElementById('newOpNaviera').value || null;
         const agente_carga_id = document.getElementById('newOpAgente').value || null;
-        const fecha_modulacion = document.getElementById('newOpFechaModulacion').value;
         const tiene_fp = document.getElementById('newOpTieneFp').checked;
 
         // Datos logísticos opcionales. Simplificación 24/12/2026: tipo_fp, decision_mes,
@@ -1368,7 +1358,7 @@ async function handleCreateOperation(e) {
         const documento_transporte = document.getElementById('newOpDocumentoTransporte')?.value.trim() || null;
         const fecha_bl = document.getElementById('newOpFechaBl')?.value || null;
 
-        if (!fp || !cliente_id || !pais_destino || !incoterm || !responsable_id || !fecha_modulacion) {
+        if (!fp || !cliente_id || !pais_destino || !incoterm || !responsable_id) {
             showToast("Por favor completa los campos obligatorios.", "warning");
             showLoading(false);
             return;
@@ -1391,12 +1381,13 @@ async function handleCreateOperation(e) {
             naviera_id,
             agente_carga_id,
             tiene_fp,
-            fecha_modulacion,
             estado: 'activa',
             fecha_programada_despacho,
             documento_transporte,
             fecha_bl
         };
+        // No se envía fecha_modulacion: la fecha vive en la etapa y la base registra la
+        // etapa inicial (0 o 1) con la fecha de hoy.
         // El disparador de la base registra el historial inicial según este valor.
         if (etapaInicial === 0) {
             opPayload.etapa_actual_orden = 0;
@@ -1503,7 +1494,7 @@ async function loadOperationDetail(operationId) {
                 responsable:responsables!responsable_id(*),
                 naviera:navieras(*),
                 agente:agentes_carga(*),
-                pedidos:pedidos_sap(*, facturas(*)),
+                facturas(*),
                 historial:historial_etapas(*, etapa:etapas_catalogo(*), responsable:responsables(*)),
                 cotizacion:cotizaciones_sin_fp(*)
             `)
@@ -1533,7 +1524,7 @@ function renderOperationDetailView(op) {
     document.getElementById('detResponsable').textContent = op.responsable?.nombre || 'N/A';
     document.getElementById('detNaviera').textContent = op.naviera?.nombre || 'N/A';
     document.getElementById('detAgente').textContent = op.agente?.nombre || 'N/A';
-    document.getElementById('detFechaModulacion').textContent = fmtFecha(op.fecha_modulacion, 'Sin fecha');
+    document.getElementById('detFechaModulacion').textContent = fmtFecha(fechaModulacionEtapa1(op), 'Sin confirmar');
 
     // Fila 2 Firplak: Estado Facturación y datos de despacho
     const estadoFact = calcularEstadoFacturacion(op);
@@ -1575,8 +1566,6 @@ function renderOperationDetailView(op) {
             avisoEspecial.textContent = '';
         }
     }
-    const btnOv = document.getElementById('btnAgregarOvDetalle');
-    if (btnOv) btnOv.classList.remove('hidden');
 
     const etapaSelect = document.getElementById('detChangeStageSelect');
     if (etapaSelect) {
@@ -1595,8 +1584,8 @@ function renderOperationDetailView(op) {
     // Renderizar Auditoría de Historial
     renderHistoryTable(op.historial || []);
 
-    // Renderizar Órdenes de Venta (SAP) y Facturas
-    renderOvSection(op.pedidos || []);
+    // Renderizar Facturas finales
+    renderFacturasSection(op);
 
     // Renderizar Tarjeta Cotización MAC (si aplica)
     renderCotizacionCard(op);
@@ -1678,21 +1667,15 @@ function renderTimelineStepper(op) {
             <div class="mt-3 pt-2 border-t border-slate-200/60 text-xs">
                 ${regInfo ? `
                     <div class="text-slate-700 font-medium">${escapeHtml(fmtFecha(regInfo.fecha))}</div>
-                    <div class="text-xs text-slate-500 truncate">${ord === 2 && !regInfo.registrado_por ? 'Vía Orden de Venta (OV)' : `Por: ${escapeHtml(regInfo.responsable?.nombre || 'COMEX')}`}</div>
-                    ${ord !== 2 ? `
-                        <button onclick="openCorrectStageModal(${ord}, '${etapa.nombre}', '${regInfo.fecha}', '${regInfo.id}')" class="mt-2 text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition flex items-center gap-1 w-full justify-center">
-                            <i data-lucide="edit-3" class="w-3 h-3"></i> Corregir fecha
-                        </button>
-                    ` : ''}
-                ` : isNext && op.estado === 'activa' ? (ord === 2 ? `
-                    <button onclick="openAddOvModal()" class="w-full mt-1 px-2 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-sm transition flex items-center justify-center gap-1">
-                        <i data-lucide="plus" class="w-3 h-3"></i> Agregar OV
+                    <div class="text-xs text-slate-500 truncate">Por: ${escapeHtml(regInfo.responsable?.nombre || regInfo.registrado_por || 'COMEX')}</div>
+                    <button onclick="openCorrectStageModal(${ord}, '${etapa.nombre}', '${regInfo.fecha}', '${regInfo.id}')" class="mt-2 text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md transition flex items-center gap-1 w-full justify-center">
+                        <i data-lucide="edit-3" class="w-3 h-3"></i> Corregir fecha
                     </button>
-                ` : `
+                ` : isNext && op.estado === 'activa' ? `
                     <button onclick="openRegisterStageModal(${ord}, '${etapa.nombre}')" class="w-full mt-1 px-2 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold shadow-sm transition">
                         Registrar
                     </button>
-                `) : `
+                ` : `
                     <span class="text-slate-500 italic">${omitida ? 'Inicio en etapa 1' : saltada ? 'Etapa omitida' : esFantasma(op) ? 'Detenida' : 'En espera'}</span>
                 `}
             </div>
@@ -1709,21 +1692,12 @@ function renderTimelineStepper(op) {
         if (siguienteOrdenPendiente !== null && op.estado === 'activa') {
             const proxEtapa = etapas.find(e => e.orden === siguienteOrdenPendiente);
             mainActionBtn.classList.remove('hidden');
-            if (siguienteOrdenPendiente === 2) {
-                mainActionBtn.className = "px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-indigo-500/20 transition flex items-center gap-2";
-                mainActionBtn.innerHTML = `
-                    <i data-lucide="layers" class="w-4 h-4"></i>
-                    Agregar Primera OV (Etapa 2)
-                `;
-                mainActionBtn.onclick = () => openAddOvModal();
-            } else {
-                mainActionBtn.className = "px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition flex items-center gap-2";
-                mainActionBtn.innerHTML = `
-                    <i data-lucide="play-circle" class="w-4 h-4"></i>
-                    Registrar Etapa ${siguienteOrdenPendiente}: ${proxEtapa?.nombre || ''}
-                `;
-                mainActionBtn.onclick = () => openRegisterStageModal(siguienteOrdenPendiente, proxEtapa?.nombre || '');
-            }
+            mainActionBtn.className = "px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition flex items-center gap-2";
+            mainActionBtn.innerHTML = `
+                <i data-lucide="play-circle" class="w-4 h-4"></i>
+                Registrar Etapa ${siguienteOrdenPendiente}: ${proxEtapa?.nombre || ''}
+            `;
+            mainActionBtn.onclick = () => openRegisterStageModal(siguienteOrdenPendiente, proxEtapa?.nombre || '');
         } else {
             mainActionBtn.classList.add('hidden');
         }
@@ -1773,84 +1747,67 @@ function renderHistoryTable(historial) {
     });
 }
 
-function bloqueoOv(op) {
-    // Se puede registrar la OV; la base de datos no avanza automáticamente FP fantasma ni en etapa 0.
-    return '';
-}
-
-function renderOvSection(pedidos) {
-    const container = document.getElementById('ovListContainer');
+function renderFacturasSection(op) {
+    const container = document.getElementById('facturasListContainer');
     if (!container) return;
     container.innerHTML = '';
+    const totalBox = document.getElementById('facturasTotalBox');
+    const totalEl = document.getElementById('facturasTotalUsd');
 
-    if (!pedidos || pedidos.length === 0) {
+    const facturas = [...facturasDeOperacion(op)].sort((a, b) =>
+        String(a.fecha_factura || '').localeCompare(String(b.fecha_factura || '')) ||
+        String(a.numero_factura || '').localeCompare(String(b.numero_factura || ''), 'es', { numeric: true }));
+    const vigentes = facturas.filter(esFacturaVigente);
+    const nAnuladas = facturas.length - vigentes.length;
+
+    if (totalBox) totalBox.classList.toggle('hidden', vigentes.length === 0);
+    if (totalEl) {
+        const sinValor = vigentes.filter(f => f.valor_usd === null || f.valor_usd === undefined).length;
+        totalEl.textContent = fmtUSD(totalFacturadoUsd(op)) + (sinValor > 0 ? ` (${sinValor} sin valor)` : '');
+    }
+
+    if (facturas.length === 0) {
         container.innerHTML = `
             <div class="text-center py-8 text-slate-500 border border-dashed border-slate-200 rounded-xl space-y-2">
-                <i data-lucide="file-question" class="w-7 h-7 mx-auto text-slate-300"></i>
-                <p class="text-xs">No hay Órdenes de Venta (OV) registradas.</p>
-                ${bloqueoOv(AppState.selectedOperation)
-                    ? '<p class="text-xs text-slate-500">' + escapeHtml(bloqueoOv(AppState.selectedOperation)) + '</p>'
-                    : '<button onclick="openAddOvModal()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">+ Registrar Primera OV</button>'}
+                <i data-lucide="file-text" class="w-7 h-7 mx-auto text-slate-300"></i>
+                <p class="text-xs">Aún no hay facturas finales registradas para esta FP.</p>
+                <button onclick="openAddFacturaModal()" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold shadow-sm transition">+ Agregar factura</button>
             </div>
         `;
         if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
         return;
     }
 
-    pedidos.forEach(p => {
-        const facturas = p.facturas || [];
-        const nVigentes = facturas.filter(esFacturaVigente).length;
-        const nAnuladas = facturas.length - nVigentes;
-        const numOv = p.numero_ov || p.numero_pedido_sap || 'Sin número';
-        const card = document.createElement('div');
-        card.className = "border border-slate-200 rounded-xl p-3.5 bg-slate-50/60 hover:bg-white transition space-y-2.5 shadow-sm";
+    const resumen = document.createElement('p');
+    resumen.className = 'text-xs text-slate-500 font-semibold';
+    resumen.textContent = `${vigentes.length} factura${vigentes.length === 1 ? '' : 's'} vigente${vigentes.length === 1 ? '' : 's'}${nAnuladas > 0 ? ` · ${nAnuladas} anulada${nAnuladas > 1 ? 's' : ''} (NC)` : ''}`;
+    container.appendChild(resumen);
 
-        card.innerHTML = `
-            <div class="flex items-center justify-between">
+    facturas.forEach(f => {
+        const anulada = !esFacturaVigente(f);
+        const tachado = anulada ? ' style="text-decoration: line-through;"' : '';
+        const fila = document.createElement('div');
+        fila.className = `fp-factura-fila flex items-center justify-between gap-3 px-3 py-2 ${anulada ? 'bg-slate-100 opacity-70' : 'bg-white'} border border-slate-200 rounded-xl text-xs shadow-xs`;
+        if (anulada) fila.title = 'Anulada por nota crédito: no cuenta para el proceso logístico ni suma al total';
+        fila.innerHTML = `
+            <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
-                    <span class="font-mono font-black text-sm text-slate-900 tracking-tight">OV: ${escapeHtml(numOv)}</span>
-                    <span class="text-xs text-slate-500 font-medium">Ingreso SAP: <strong class="text-slate-700">${escapeHtml(fmtFecha(p.fecha_ingreso_sap, '-'))}</strong></span>
+                    <span class="font-mono font-bold ${anulada ? 'text-slate-500' : 'text-slate-900'}"${tachado}>${escapeHtml(f.numero_factura)}</span>
+                    ${anulada ? '<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">Anulada (NC)</span>' : ''}
                 </div>
-                <button onclick="openAddFacturaModal('${escapeJsAttr(p.id)}', '${escapeJsAttr(numOv)}')" class="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition flex items-center gap-1">
-                    <i data-lucide="plus" class="w-3 h-3"></i> Factura
+                <div class="text-slate-500 font-medium"${tachado}>${escapeHtml(fmtFecha(f.fecha_factura, '-'))}</div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="font-bold whitespace-nowrap ${anulada ? 'text-slate-500' : 'text-emerald-700'}"${tachado}>${f.valor_usd != null ? escapeHtml(fmtUSD(f.valor_usd)) : '<span class="text-slate-400 font-medium">Sin valor</span>'}</span>
+                <button type="button" onclick="openEditFacturaModal('${escapeJsAttr(f.id)}')" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-700 hover:bg-amber-50 transition" title="Editar factura" aria-label="Editar factura ${escapeHtml(f.numero_factura)}">
+                    <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="eliminarFactura('${escapeJsAttr(f.id)}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition" title="Eliminar factura" aria-label="Eliminar factura ${escapeHtml(f.numero_factura)}">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
             </div>
-
-            ${p.observaciones ? `<p class="text-xs text-slate-600 italic bg-white/70 p-2 rounded-lg border border-slate-100">${escapeHtml(p.observaciones)}</p>` : ''}
-
-            <!-- Facturas vinculadas a esta OV -->
-            <div class="pt-2 border-t border-slate-200/60 space-y-1.5">
-                <div class="flex items-center justify-between text-xs text-slate-500">
-                    <span class="font-semibold flex items-center gap-1">
-                        <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-emerald-700"></i> Facturas emitidas (${nVigentes})${nAnuladas > 0 ? ` · ${nAnuladas} anulada${nAnuladas > 1 ? 's' : ''}` : ''}:
-                    </span>
-                </div>
-
-                ${facturas.length > 0 ? `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
-                        ${facturas.map(f => {
-                            const anulada = !esFacturaVigente(f);
-                            const tachado = anulada ? ' style="text-decoration: line-through;"' : '';
-                            return `
-                            <div class="flex items-center justify-between px-2.5 py-1.5 ${anulada ? 'bg-slate-100 opacity-60' : 'bg-white'} border border-slate-200/80 rounded-lg text-xs shadow-xs"${anulada ? ' title="Anulada por nota crédito: no cuenta para el proceso logístico"' : ''}>
-                                <div>
-                                    <span class="font-mono font-bold ${anulada ? 'text-slate-500' : 'text-slate-800'}"${tachado}>${escapeHtml(f.numero_factura)}</span>
-                                    ${f.valor_usd != null ? `<span class="ml-1 text-xs font-semibold ${anulada ? 'text-slate-500' : 'text-emerald-700'}"${tachado}>${fmtUSD(f.valor_usd)}</span>` : ''}
-                                    ${anulada ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">Anulada (NC)</span>` : ''}
-                                </div>
-                                <span class="text-xs text-slate-500 font-medium"${tachado}>${escapeHtml(fmtFecha(f.fecha_factura))}</span>
-                            </div>
-                        `;
-                        }).join('')}
-                    </div>
-                ` : `
-                    <div class="text-xs text-slate-500 italic py-0.5">Sin facturas registradas para esta OV.</div>
-                `}
-            </div>
         `;
-
-        container.appendChild(card);
+        container.appendChild(fila);
     });
 
     if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
@@ -1883,13 +1840,6 @@ function renderCotizacionCard(op) {
 let currentModalTargetStage = null;
 
 function openRegisterStageModal(etapaOrden, etapaNombre) {
-    // La Etapa 2 no se registra manualmente: se completa de forma automática al registrar la primera OV
-    if (etapaOrden === 2) {
-        showToast("La Etapa 2 se registra automáticamente al crear la primera Orden de Venta (OV).", "info");
-        openAddOvModal();
-        return;
-    }
-
     currentModalTargetStage = etapaOrden;
     const etapaObj = AppState.catalogs.etapas.find(e => e.orden === etapaOrden);
     
@@ -1985,98 +1935,45 @@ async function handleConfirmRegisterStage(e) {
 }
 
 // ============================================================================
-// 9.1 GESTIÓN DE ÓRDENES DE VENTA (OV)
+// 9.1 FACTURAS FINALES DE LA FP
 // ============================================================================
-function openAddOvModal() {
-    const bloqueo = bloqueoOv(AppState.selectedOperation);
-    if (bloqueo) { showToast(bloqueo, 'warning'); return; }
-    const numInput = document.getElementById('modalOvNumber');
-    const dateInput = document.getElementById('modalOvDate');
-    const notesInput = document.getElementById('modalOvNotes');
-    if (numInput) numInput.value = '';
-    if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
-    if (notesInput) notesInput.value = '';
-    const modal = document.getElementById('modalAddOv');
-    if (modal) modal.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
+function mostrarErrorFactura(msg) {
+    const el = document.getElementById('modalFacturaError');
+    if (!el) { if (msg) showToast(msg, 'warning'); return; }
+    el.textContent = msg || '';
+    el.classList.toggle('hidden', !msg);
 }
 
-function closeAddOvModal() {
-    const modal = document.getElementById('modalAddOv');
-    if (modal) modal.classList.add('hidden');
-}
-
-// Compatibilidad por si se llama la función anterior
-function openAddSapOrderModal() {
-    openAddOvModal();
-}
-function closeAddSapOrderModal() {
-    closeAddOvModal();
-}
-
-async function handleConfirmAddOv(e) {
-    e.preventDefault();
-    if (!AppState.selectedOperationId) return;
-    const bloqueo = bloqueoOv(AppState.selectedOperation);
-    if (bloqueo) { showToast(bloqueo, 'warning'); return; }
-
-    showLoading(true);
-    try {
-        const numero = document.getElementById('modalOvNumber')?.value.trim();
-        const fecha = document.getElementById('modalOvDate')?.value;
-        const observaciones = document.getElementById('modalOvNotes')?.value.trim();
-
-        if (!numero || !fecha) {
-            showToast("Número de OV y fecha de ingreso son obligatorios.", "warning");
-            showLoading(false);
-            return;
-        }
-
-        const { error } = await supabaseClient
-            .from('pedidos_sap')
-            .insert({
-                operacion_id: AppState.selectedOperationId,
-                numero_ov: numero,
-                fecha_ingreso_sap: fecha,
-                observaciones: observaciones || null
-            });
-
-        if (error) throw error;
-
-        showToast("¡Orden de Venta (OV) guardada con éxito!", "success");
-        closeAddOvModal();
-
-        // Recargar operación y lista (el trigger de Supabase actualizará la Etapa 2 si es la primera OV)
-        await loadOperationDetail(AppState.selectedOperationId);
-        await loadOperations();
-
-    } catch (err) {
-        console.error("Error al registrar OV:", err);
-        showToast(err.message || "Error al registrar OV", "error");
-    } finally {
-        showLoading(false);
+function abrirModalFactura(factura) {
+    if (!AppState.selectedOperationId || !AppState.selectedOperation) {
+        showToast('Abre primero la ficha de una FP.', 'warning');
+        return;
     }
-}
-
-// ============================================================================
-// 9.2 GESTIÓN DE FACTURAS POR OV
-// ============================================================================
-function openAddFacturaModal(pedidoSapId, numeroOv) {
-    const ovIdInput = document.getElementById('modalFacturaPedidoSapId');
-    const badge = document.getElementById('modalFacturaOvBadge');
-    const numInput = document.getElementById('modalFacturaNumero');
-    const dateInput = document.getElementById('modalFacturaFecha');
-
-    if (ovIdInput) ovIdInput.value = pedidoSapId;
-    if (badge) badge.textContent = `OV: ${numeroOv}`;
-    if (numInput) numInput.value = '';
-    if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
-    const valorInput = document.getElementById('modalFacturaValorUsd');
-    if (valorInput) valorInput.value = '';
-
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set('modalFacturaId', factura ? factura.id : '');
+    set('modalFacturaNumero', factura ? (factura.numero_factura || '') : '');
+    set('modalFacturaFecha', factura ? String(factura.fecha_factura || '').slice(0, 10) : fechaHoyBogota());
+    set('modalFacturaValorUsd', factura && factura.valor_usd != null ? String(factura.valor_usd) : '');
+    const badge = document.getElementById('modalFacturaFpBadge');
+    if (badge) badge.textContent = AppState.selectedOperation.fp || '-';
+    const titulo = document.getElementById('modalFacturaTituloTexto');
+    if (titulo) titulo.textContent = factura ? 'Editar factura' : 'Agregar factura';
+    mostrarErrorFactura('');
     const modal = document.getElementById('modalAddFactura');
     if (modal) modal.classList.remove('hidden');
     if (window.lucide) lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
+    const num = document.getElementById('modalFacturaNumero');
+    if (num) setTimeout(() => num.focus(), 50);
+}
+
+function openAddFacturaModal() {
+    abrirModalFactura(null);
+}
+
+function openEditFacturaModal(facturaId) {
+    const f = facturasDeOperacion(AppState.selectedOperation).find(x => x.id === facturaId);
+    if (!f) { showToast('No se encontró la factura.', 'warning'); return; }
+    abrirModalFactura(f);
 }
 
 function closeAddFacturaModal() {
@@ -2086,46 +1983,86 @@ function closeAddFacturaModal() {
 
 async function handleConfirmAddFactura(e) {
     e.preventDefault();
+    if (!AppState.selectedOperationId) return;
+    const facturaId = document.getElementById('modalFacturaId')?.value || '';
+    const numeroFactura = document.getElementById('modalFacturaNumero')?.value.trim();
+    const fechaFactura = document.getElementById('modalFacturaFecha')?.value;
+    const valorUsdRaw = document.getElementById('modalFacturaValorUsd')?.value;
+
+    if (!numeroFactura || !fechaFactura || valorUsdRaw === '' || valorUsdRaw == null) {
+        mostrarErrorFactura('Número de factura, fecha y valor (USD) son obligatorios.');
+        return;
+    }
+    const valor_usd = Number(valorUsdRaw);
+    if (!isFinite(valor_usd) || valor_usd < 0) {
+        mostrarErrorFactura('El valor (USD) debe ser un número mayor o igual a 0.');
+        return;
+    }
+    const repetida = facturasDeOperacion(AppState.selectedOperation).find(f =>
+        f.id !== facturaId && String(f.numero_factura || '').trim().toLowerCase() === numeroFactura.toLowerCase());
+    if (repetida) {
+        mostrarErrorFactura(`La factura ${numeroFactura} ya está registrada en esta FP.`);
+        return;
+    }
+    mostrarErrorFactura('');
+
     showLoading(true);
     try {
-        const pedidoSapId = document.getElementById('modalFacturaPedidoSapId')?.value;
-        const numeroFactura = document.getElementById('modalFacturaNumero')?.value.trim();
-        const fechaFactura = document.getElementById('modalFacturaFecha')?.value;
-        const valorUsdRaw = document.getElementById('modalFacturaValorUsd')?.value;
-        const valor_usd = valorUsdRaw !== '' && valorUsdRaw != null && !isNaN(parseFloat(valorUsdRaw)) ? parseFloat(valorUsdRaw) : null;
-
-        if (!pedidoSapId || !numeroFactura || !fechaFactura) {
-            showToast("Número de factura y fecha son obligatorios.", "warning");
-            showLoading(false);
-            return;
+        if (facturaId) {
+            const { data, error } = await supabaseClient
+                .from('facturas')
+                .update({ numero_factura: numeroFactura, fecha_factura: fechaFactura, valor_usd })
+                .eq('id', facturaId)
+                .select('id');
+            if (error) throw error;
+            if (!data || data.length === 0) throw new Error('No se pudo actualizar la factura (sin permisos o ya no existe).');
+            showToast('Factura actualizada.', 'success');
+        } else {
+            // Se guarda directo contra la FP, sin OV. estado usa el valor por defecto de la base ('vigente').
+            const { error } = await supabaseClient
+                .from('facturas')
+                .insert({
+                    operacion_id: AppState.selectedOperationId,
+                    numero_factura: numeroFactura,
+                    fecha_factura: fechaFactura,
+                    valor_usd
+                });
+            if (error) throw error;
+            showToast('Factura agregada a la FP.', 'success');
         }
-
-        const factPayload = {
-            pedido_sap_id: pedidoSapId,
-            numero_factura: numeroFactura,
-            fecha_factura: fechaFactura
-        };
-        if (valor_usd !== null) {
-            factPayload.valor_usd = valor_usd;
-        }
-
-        const { error } = await supabaseClient
-            .from('facturas')
-            .insert(factPayload);
-
-        if (error) throw error;
-
-        showToast("¡Factura agregada a la OV exitosamente!", "success");
         closeAddFacturaModal();
 
-        if (AppState.selectedOperationId) {
-            await loadOperationDetail(AppState.selectedOperationId);
-        }
+        await loadOperationDetail(AppState.selectedOperationId);
         await loadOperations();
-
     } catch (err) {
-        console.error("Error al registrar factura:", err);
-        showToast(err.message || "Error al registrar factura", "error");
+        console.error('Error al guardar factura:', err);
+        mostrarErrorFactura(err.message || 'Error al guardar la factura');
+        showToast(err.message || 'Error al guardar la factura', 'error');
+    } finally {
+        showLoading(false);
+    }
+}
+
+async function eliminarFactura(facturaId) {
+    const f = facturasDeOperacion(AppState.selectedOperation).find(x => x.id === facturaId);
+    if (!f) { showToast('No se encontró la factura.', 'warning'); return; }
+    const ok = window.confirm(`¿Eliminar la factura ${f.numero_factura} de ${AppState.selectedOperation?.fp || 'esta FP'}?\n\nÚsalo solo si se cargó por error. Esta acción no se puede deshacer.`);
+    if (!ok) return;
+    showLoading(true);
+    try {
+        const { data, error } = await supabaseClient
+            .from('facturas')
+            .delete()
+            .eq('id', facturaId)
+            .select('id');
+        if (error) throw error;
+        if (!data || data.length === 0) throw new Error('No se pudo eliminar la factura (sin permisos o ya no existe).');
+        showToast(`Factura ${f.numero_factura} eliminada.`, 'success');
+        await loadOperationDetail(AppState.selectedOperationId);
+        await loadOperations();
+    } catch (err) {
+        console.error('Error al eliminar factura:', err);
+        showToast(err.message || 'Error al eliminar la factura', 'error');
     } finally {
         showLoading(false);
     }
@@ -3080,8 +3017,8 @@ function renderInvoicedUnshippedSection(reporte) {
         tr.innerHTML = `
             <td class="px-4 py-2.5 font-mono font-bold text-blue-600 hover:underline whitespace-nowrap">${escapeHtml(r.fp)}</td>
             <td class="px-4 py-2.5 font-medium text-slate-800">${escapeHtml(r.cliente)}</td>
-            <td class="px-4 py-2.5 font-mono font-semibold text-slate-700">OV: ${escapeHtml(r.numero_ov)}</td>
-            <td class="px-4 py-2.5 text-slate-500">${escapeHtml(fmtFecha(r.fecha_ingreso_sap, '-'))}</td>
+            <td class="px-4 py-2.5 font-mono font-semibold text-slate-700">${escapeHtml(r.numeros_factura || r.numero_ov || '-')}</td>
+            <td class="px-4 py-2.5 text-right text-slate-700 whitespace-nowrap">${r.valor_facturado_usd != null ? escapeHtml(fmtUSD(r.valor_facturado_usd)) : '-'}</td>
             <td class="px-4 py-2.5 text-slate-700 font-medium">${escapeHtml(fmtFecha(r.fecha_primera_factura, '-'))}</td>
             <td class="px-4 py-2.5 text-center">
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">

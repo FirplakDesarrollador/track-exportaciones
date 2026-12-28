@@ -149,7 +149,7 @@
                     <!-- Búsqueda en vivo -->
                     <div class="relative lg:col-span-2">
                         <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-500"></i>
-                        <input type="text" id="filterSearch" aria-label="Buscar por FP, cliente, contenedor u OV" oninput="handleFilterChange()" placeholder="Buscar por FP, Cliente, Contenedor, Pedido SAP..." class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50/50">
+                        <input type="text" id="filterSearch" aria-label="Buscar por FP, cliente, contenedor o factura" oninput="handleFilterChange()" placeholder="Buscar por FP, Cliente, Contenedor, Factura..." class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50/50">
                     </div>
 
                     <!-- Filtro Etapa -->
@@ -218,7 +218,7 @@
                                 <th scope="col" class="px-4 py-3.5">Etapa Actual</th>
                                 <th scope="col" class="px-2 py-3.5" title="Hitos en paralelo: estibas, booking y factura">Hitos</th>
                                 <th scope="col" class="px-4 py-3.5">Días en la etapa</th>
-                                <th scope="col" class="px-3 py-3.5" title="Órdenes de venta en SAP">OV</th>
+                                <th scope="col" class="px-3 py-3.5" title="Facturas finales de la FP">Facturas</th>
                                 <th scope="col" class="px-3 py-3.5 text-right">Acción</th>
                             </tr>
                         </thead>
@@ -259,6 +259,7 @@
                             </label>
                         </div>
                         <p id="newOpEtapaAviso" class="hidden text-xs text-amber-800 mt-2">La etapa 0. Por confirmar aún no está disponible en la base de datos.</p>
+                        <p class="text-xs text-slate-500 mt-2">La etapa inicial queda registrada con la fecha de hoy. Si necesitas otra fecha, corrígela después en la línea de tiempo de la FP.</p>
                     </fieldset>
                     
                     <!-- TOGGLE "¿TIENE FP?" -->
@@ -380,11 +381,6 @@
                                 </select>
                             </div>
 
-                            <!-- Fecha de Modulación -->
-                            <div>
-                                <label id="newOpFechaModulacionLabel" for="newOpFechaModulacion" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Modulación (Etapa 1) *</label>
-                                <input type="date" id="newOpFechaModulacion" required class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                            </div>
                         </div>
                     </div>
 
@@ -634,23 +630,28 @@
                     </div>
                 </div>
 
-                <!-- Columna 2: Órdenes de Venta (SAP) y Facturación Parcial -->
+                <!-- Columna 2: Facturas finales -->
                 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 gap-3">
                         <div>
                             <h4 class="font-bold text-sm text-slate-900 flex items-center gap-2">
-                                <i data-lucide="layers" class="w-4 h-4 text-blue-700"></i> Órdenes de Venta (SAP)
+                                <i data-lucide="file-text" class="w-4 h-4 text-emerald-700"></i> Facturas finales
                             </h4>
-                            <p class="text-xs text-slate-500">OV de esta FP y sus facturas</p>
+                            <p class="text-xs text-slate-500">Facturas finales embarcadas con esta FP</p>
                         </div>
-                        <button id="btnAgregarOvDetalle" onclick="openAddOvModal()" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar OV
+                        <button id="btnAgregarFacturaDetalle" onclick="openAddFacturaModal()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar factura
                         </button>
                     </div>
 
-                    <!-- Listado dinámico de OVs con sus facturas -->
-                    <div id="ovListContainer" class="space-y-3 max-h-80 overflow-y-auto pr-1">
+                    <!-- Listado dinámico de facturas finales -->
+                    <div id="facturasListContainer" class="space-y-2 max-h-80 overflow-y-auto pr-1">
                         <!-- Dinámico -->
+                    </div>
+
+                    <div id="facturasTotalBox" class="hidden pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <span class="font-semibold text-slate-600">Total facturado</span>
+                        <span id="facturasTotalUsd" class="font-black text-sm text-emerald-800">USD 0,00</span>
                     </div>
                 </div>
 
@@ -908,7 +909,7 @@
                         <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
                             <i data-lucide="clock" class="w-5 h-5 text-amber-700"></i> Pedidos Facturados Sin Despachar a Puerto
                         </h3>
-                        <p class="text-xs text-slate-500">Órdenes de venta facturadas que aún no han alcanzado el Despacho a Puerto (Etapa 4). Ordenadas por urgencia.</p>
+                        <p class="text-xs text-slate-500">FP con facturas finales que aún no han alcanzado el Despacho a Puerto (Etapa 4). Ordenadas por urgencia.</p>
                     </div>
                     <span id="badgeInvoicedUnshippedCount" class="text-xs font-bold px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-full">
                         0 pendientes
@@ -921,8 +922,8 @@
                             <tr>
                                 <th scope="col" class="px-4 py-2.5">FP</th>
                                 <th scope="col" class="px-4 py-2.5">Cliente</th>
-                                <th scope="col" class="px-4 py-2.5">Orden de Venta (OV)</th>
-                                <th scope="col" class="px-4 py-2.5">Ingreso SAP</th>
+                                <th scope="col" class="px-4 py-2.5">Facturas</th>
+                                <th scope="col" class="px-4 py-2.5 text-right">Valor facturado</th>
                                 <th scope="col" class="px-4 py-2.5">Primera Factura</th>
                                 <th scope="col" class="px-4 py-2.5 text-center">Facturas</th>
                                 <th scope="col" class="px-4 py-2.5 text-right">Días facturada sin despachar</th>
@@ -1026,48 +1027,6 @@
         </div>
     </div>
 
-    <!-- ====================================================================== -->
-    <!-- MODAL: AGREGAR ORDEN DE VENTA (OV) -->
-    <!-- ====================================================================== -->
-    <div id="modalAddOv" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                    <i data-lucide="layers" class="w-5 h-5 text-blue-700"></i> Agregar Orden de Venta (OV)
-                </h3>
-                <button type="button" onclick="closeAddOvModal()" class="text-slate-500 hover:text-slate-600" aria-label="Cerrar">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <form onsubmit="handleConfirmAddOv(event)" class="space-y-4 text-xs sm:text-sm">
-                <div>
-                    <label for="modalOvNumber" class="block font-semibold text-slate-700 mb-1">Número de OV (Orden de Venta SAP) *</label>
-                    <input type="text" id="modalOvNumber" required placeholder="Ej: 2003282 o OV-4500123" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none font-mono font-bold">
-                </div>
-
-                <div>
-                    <label for="modalOvDate" class="block font-semibold text-slate-700 mb-1">Fecha de Ingreso a SAP *</label>
-                    <input type="date" id="modalOvDate" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white font-medium">
-                </div>
-
-                <div>
-                    <label for="modalOvNotes" class="block font-semibold text-slate-700 mb-1">Observaciones (Opcional)</label>
-                    <textarea id="modalOvNotes" rows="2" placeholder="Detalle de la orden de venta..." class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
-                </div>
-
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                    <button type="button" onclick="closeAddOvModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition">
-                        Cancelar
-                    </button>
-                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md shadow-indigo-500/20 transition">
-                        Guardar OV
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <!-- MODAL: REGISTRAR HITO EN PARALELO (estibas / booking) -->
     <div id="modalHito" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
         <div id="modalHitoCaja" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
@@ -1145,22 +1104,6 @@
                                 <input type="text" id="modalReservaBultos" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
                             </div>
                         </div>
-                        <div>
-                            <label for="modalReservaDescripcion" class="block font-semibold text-slate-700 mb-1">Descripción de mercancía</label>
-                            <input type="text" id="modalReservaDescripcion" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <label for="modalReservaSharepoint" class="block font-semibold text-slate-700 mb-1">Carpeta SharePoint (enlace)</label>
-                            <input type="url" id="modalReservaSharepoint" placeholder="https://" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                        </div>
-                        <div>
-                            <span class="block font-semibold text-slate-700 mb-1">Hilo de correo de la reserva</span>
-                            <div id="modalReservaHiloInfo" class="fp-solo-lectura" aria-live="polite">-</div>
-                        </div>
-                        <div>
-                            <label for="modalReservaInstrucciones" class="block font-semibold text-slate-700 mb-1">Instrucciones de reserva</label>
-                            <textarea id="modalReservaInstrucciones" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
-                        </div>
                     </div>
                 </div>
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -1172,13 +1115,13 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- MODAL: AGREGAR FACTURA A OV -->
+    <!-- MODAL: AGREGAR / EDITAR FACTURA FINAL -->
     <!-- ====================================================================== -->
-    <div id="modalAddFactura" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div id="modalAddFactura" role="dialog" aria-modal="true" aria-labelledby="modalFacturaTitulo" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in duration-200">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                    <i data-lucide="file-text" class="w-5 h-5 text-emerald-700"></i> Registrar Factura en OV
+                <h3 id="modalFacturaTitulo" class="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <i data-lucide="file-text" class="w-5 h-5 text-emerald-700"></i> <span id="modalFacturaTituloTexto">Agregar factura</span>
                 </h3>
                 <button type="button" onclick="closeAddFacturaModal()" class="text-slate-500 hover:text-slate-600" aria-label="Cerrar">
                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -1186,35 +1129,36 @@
             </div>
 
             <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-xs flex items-center gap-2">
-                <span class="text-slate-500">Asociada a la OV:</span>
-                <span id="modalFacturaOvBadge" class="font-bold font-mono text-blue-800">-</span>
+                <span class="text-slate-500">Factura final de la FP:</span>
+                <span id="modalFacturaFpBadge" class="font-bold font-mono text-blue-800">-</span>
             </div>
 
             <form onsubmit="handleConfirmAddFactura(event)" class="space-y-4 text-xs sm:text-sm">
-                <input type="hidden" id="modalFacturaPedidoSapId">
+                <input type="hidden" id="modalFacturaId">
 
                 <div>
-                    <label for="modalFacturaNumero" class="block font-semibold text-slate-700 mb-1">Número de Factura *</label>
-                    <input type="text" id="modalFacturaNumero" required placeholder="Ej: FAC-98214" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-mono font-bold">
+                    <label for="modalFacturaNumero" class="block font-semibold text-slate-700 mb-1">Número de factura *</label>
+                    <input type="text" id="modalFacturaNumero" required placeholder="Ej: 14035" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-mono font-bold">
                 </div>
 
                 <div>
-                    <label for="modalFacturaFecha" class="block font-semibold text-slate-700 mb-1">Fecha de Factura *</label>
+                    <label for="modalFacturaFecha" class="block font-semibold text-slate-700 mb-1">Fecha *</label>
                     <input type="date" id="modalFacturaFecha" required class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white font-medium">
                 </div>
 
                 <div>
-                    <label for="modalFacturaValorUsd" class="block font-semibold text-slate-700 mb-1">Valor Facturado (USD)</label>
-                    <input type="number" step="0.01" min="0" id="modalFacturaValorUsd" placeholder="0.00" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold">
-                    <span class="text-xs text-slate-500">Total facturado USD según reporte SQL de SAP (opcional)</span>
+                    <label for="modalFacturaValorUsd" class="block font-semibold text-slate-700 mb-1">Valor (USD) *</label>
+                    <input type="number" step="0.01" min="0" id="modalFacturaValorUsd" required placeholder="0.00" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-bold">
                 </div>
+
+                <p id="modalFacturaError" class="hidden text-xs font-semibold text-rose-700" role="alert"></p>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                     <button type="button" onclick="closeAddFacturaModal()" class="px-4 py-2 border border-slate-200 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition">
                         Cancelar
                     </button>
-                    <button type="submit" class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-md shadow-emerald-500/20 transition">
-                        Guardar Factura
+                    <button type="submit" id="modalFacturaGuardar" class="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold shadow-md shadow-emerald-500/20 transition">
+                        Guardar factura
                     </button>
                 </div>
             </form>
@@ -1422,7 +1366,7 @@
             </div>
 
             <div class="bg-rose-50 border border-rose-200 p-3.5 rounded-xl text-xs text-rose-900 leading-relaxed">
-                ¿Estás seguro de eliminar la operación FP <strong id="deleteModalFpBadge" class="font-mono font-bold text-rose-950 underline">-</strong>? Esta acción no se puede deshacer y borrará todo su historial, pedidos SAP/OV y facturas asociadas.
+                ¿Estás seguro de eliminar la operación FP <strong id="deleteModalFpBadge" class="font-mono font-bold text-rose-950 underline">-</strong>? Esta acción no se puede deshacer y borrará todo su historial y facturas asociadas.
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">

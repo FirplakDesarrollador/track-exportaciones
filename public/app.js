@@ -977,10 +977,14 @@ async function loadOperations() {
 
         if (error) throw error;
         AppState.operations = (data || []).sort(compararOperaciones);
+        estadoCargaFp = 'cargadas';
+        if (AppState.activeTab === 'new_operation') sincronizarSugerenciaFp();
         renderOperationsTable();
         updateGlobalCounters();
     } catch (e) {
         console.error("Error al cargar operaciones:", e);
+        estadoCargaFp = 'error';
+        if (AppState.activeTab === 'new_operation') sincronizarSugerenciaFp();
         showToast("Error al cargar operaciones", "error");
     } finally {
         showLoading(false);
@@ -1264,6 +1268,154 @@ function updateGlobalCounters() {
 // ----------------------------------------------------------------------------
 // 7. PANTALLA: NUEVA OPERACIÓN
 // ----------------------------------------------------------------------------
+// Consecutivo sugerido para Nueva operación. Usa todas las operaciones cargadas,
+// sin aplicar filtros de estado.
+let estadoCargaFp = 'pendiente'; // pendiente, cargadas, error
+const nuevoFp = { editado: false, automatico: '', cotizacion: '' };
+
+// "FP 2489-2" y "2489-2" -> 2489. Ignora las cotizaciones sin FP oficial.
+function numeroBaseFp(op) {
+    if (!op || op.tiene_fp === false) return null;
+    const valor = String(op.fp ?? '').trim();
+    const m = valor.match(/^(?:FP\s*[-.]?\s*)?(\d{4,})(?=$|\D)/i);
+    if (!m) return null;
+    let numero = parseInt(m[1], 10);
+    // Registro combinado, como "FP 2466-2467": ambos números ya se usaron.
+    const combinados = valor.slice(m[0].length).match(/^(?:\s*-\s*\d{4}(?!\d))+/);
+    if (combinados) {
+        for (const n of combinados[0].match(/\d{4}/g) || []) numero = Math.max(numero, parseInt(n, 10));
+    }
+    return numero;
+}
+
+function sugerirSiguienteFp(operaciones) {
+    let ultimo = null;
+    for (const op of (Array.isArray(operaciones) ? operaciones : [])) {
+        const n = numeroBaseFp(op);
+        if (n !== null && (ultimo === null || n > ultimo)) ultimo = n;
+    }
+    if (ultimo === null) return null;
+    return { siguiente: 'FP ' + (ultimo + 1), ultimo: 'FP ' + ultimo };
+}
+
+// 'FP2551', 'fp 2551' y '2551' son la misma FP. Los sufijos distinguen variantes.
+function normalizarFpNuevo(fp) {
+    const valor = String(fp ?? '').trim().toUpperCase().replace(/\s+/g, '');
+    return valor.replace(/^FP[-.]?(?=\d)/, '');
+}
+
+function buscarFpExistente(fp, operaciones, idExcluido = null) {
+    const clave = normalizarFpNuevo(fp);
+    if (!clave) return null;
+    return (Array.isArray(operaciones) ? operaciones : []).find(o =>
+        o && (idExcluido === null || String(o.id) !== String(idExcluido)) &&
+        normalizarFpNuevo(o.fp) === clave) || null;
+}
+
+// Consulta de solo lectura justo antes de guardar, para detectar FP creadas por otras personas.
+async function verificarFpDisponible(fp, idExcluido = null) {
+    const actuales = [];
+    const tamano = 500;
+    try {
+        for (let desde = 0; ;) {
+            const { data, error, count } = await supabaseClient
+                .from('operaciones')
+                .select('id, fp, estado', { count: 'exact' })
+                .order('id', { ascending: true })
+                .range(desde, desde + tamano - 1);
+            if (error) throw error;
+            if (!Array.isArray(data) || typeof count !== 'number') throw new Error('Respuesta inválida');
+            actuales.push(...data);
+            desde += data.length;
+            if (desde >= count) break;
+            if (data.length === 0) throw new Error('Lectura incompleta');
+        }
+    } catch (err) {
+        console.error('Error al verificar el consecutivo FP:', err);
+        throw new Error('No se pudo verificar si el FP ya existe. No se guardó la operación. Intenta de nuevo.');
+    }
+    const existente = buscarFpExistente(fp, actuales, idExcluido);
+    if (existente) {
+        const err = new Error('No se guardó la operación: el consecutivo ' + fp + ' ya existe como ' + existente.fp + '. Escribe un consecutivo diferente.');
+        err.fpExistente = existente;
+        throw err;
+    }
+}
+
+// La edición actual del tracker no permite cambiar el FP.
+// Si se cambia, se excluye la propia operación al buscar duplicados.
+async function validarCambioFpEdicion(id, fpOriginal, fpNuevo) {
+    if (fpNuevo === fpOriginal) return;
+    if (typeof fpNuevo !== 'string' || !fpNuevo.trim()) {
+        throw new Error('No se guardó la operación: el consecutivo FP no puede quedar vacío.');
+    }
+    await verificarFpDisponible(fpNuevo.trim(), id);
+}
+
+function marcarEdicionNuevoFp() {
+    nuevoFp.editado = true;
+    nuevoFp.automatico = '';
+    nuevoFp.cotizacion = '';
+    actualizarAvisoNuevoFp();
+}
+
+function actualizarAvisoNuevoFp() {
+    const input = document.getElementById('newOpFp');
+    if (!input) return;
+    const ayuda = document.getElementById('newOpFpAyuda');
+    const aviso = document.getElementById('newOpFpDuplicado');
+    const check = document.getElementById('newOpTieneFp');
+    const tieneFp = !check || check.checked;
+    const ops = AppState.operations || [];
+    const sugerencia = estadoCargaFp === 'cargadas' ? sugerirSiguienteFp(ops) : null;
+
+    if (ayuda) {
+        let texto = '';
+        if (tieneFp) {
+            if (sugerencia) {
+                texto = 'Siguiente sugerido: ' + sugerencia.siguiente + ' · Última registrada: ' + sugerencia.ultimo;
+            } else if (estadoCargaFp === 'error') {
+                texto = 'No se pudieron cargar las operaciones. Recarga la página o escribe el consecutivo.';
+            } else if (estadoCargaFp === 'pendiente') {
+                texto = 'Las operaciones aún no han cargado. Espera un momento o escribe el consecutivo.';
+            } else {
+                texto = 'No hay operaciones con un consecutivo FP registrado. Escribe el consecutivo.';
+            }
+        }
+        ayuda.textContent = texto;
+        ayuda.hidden = !texto;
+    }
+    if (aviso) {
+        const existente = estadoCargaFp === 'cargadas' ? buscarFpExistente(input.value, ops) : null;
+        const estados = { activa: 'activa', cerrada: 'cerrada', bloqueada: 'bloqueada', fantasma: 'fantasma' };
+        aviso.textContent = existente
+            ? 'Este consecutivo ya existe: ' + existente.fp + (Object.prototype.hasOwnProperty.call(estados, existente.estado) ? ' (' + estados[existente.estado] + ').' : '.')
+            : '';
+        aviso.hidden = !existente;
+        if (typeof input.setAttribute === 'function') input.setAttribute('aria-invalid', existente ? 'true' : 'false');
+    }
+}
+
+function sincronizarSugerenciaFp() {
+    const input = document.getElementById('newOpFp');
+    if (!input) return;
+    const check = document.getElementById('newOpTieneFp');
+    const tieneFp = !check || check.checked;
+    if (tieneFp && !nuevoFp.editado) {
+        const sugerencia = estadoCargaFp === 'cargadas' ? sugerirSiguienteFp(AppState.operations) : null;
+        input.value = sugerencia ? sugerencia.siguiente : '';
+        nuevoFp.automatico = input.value;
+    }
+    actualizarAvisoNuevoFp();
+}
+
+function iniciarSugerenciaFp() {
+    nuevoFp.editado = false;
+    nuevoFp.automatico = '';
+    nuevoFp.cotizacion = '';
+    sincronizarSugerenciaFp();
+}
+
 function toggleTieneFp(checkbox) {
     const tieneFp = checkbox.checked;
     const blockCotizacion = document.getElementById('blockCotizacionSinFp');
@@ -1273,17 +1425,29 @@ function toggleTieneFp(checkbox) {
     if (tieneFp) {
         if (blockCotizacion) blockCotizacion.classList.add('hidden');
         if (labelTieneFp) labelTieneFp.textContent = "Sí, cuenta con consecutivo FP oficial";
-        if (fpInput && fpInput.placeholder.startsWith('COT-')) fpInput.value = '';
+        if (fpInput && (fpInput.placeholder.startsWith('COT-') ||
+            (nuevoFp.cotizacion && fpInput.value === nuevoFp.cotizacion) || !fpInput.value)) {
+            fpInput.value = '';
+            nuevoFp.editado = false;
+            nuevoFp.cotizacion = '';
+            sincronizarSugerenciaFp();
+        }
     } else {
         if (blockCotizacion) blockCotizacion.classList.remove('hidden');
         if (labelTieneFp) labelTieneFp.textContent = "No tiene FP (Requiere registro de cotización MAC)";
+        if (fpInput && nuevoFp.automatico && fpInput.value === nuevoFp.automatico) {
+            fpInput.value = '';
+            nuevoFp.automatico = '';
+        }
         // Sugerir código provisional de cotización si está vacío
         if (fpInput && !fpInput.value) {
             const year = new Date().getFullYear();
             const rand = Math.floor(1000 + Math.random() * 9000);
             fpInput.value = `COT-${year}-${rand}`;
+            nuevoFp.cotizacion = fpInput.value;
         }
     }
+    actualizarAvisoNuevoFp();
 }
 
 function etapaInicialSeleccionada() {
@@ -1333,10 +1497,14 @@ function resetNewOperationForm() {
     // El bloque de datos logísticos opcionales vuelve a quedar cerrado.
     const opcionales = document.getElementById('newOpLogisticaOpcional');
     if (opcionales) opcionales.open = false;
+    iniciarSugerenciaFp();
 }
 
+let creandoOperacion = false;
 async function handleCreateOperation(e) {
     e.preventDefault();
+    if (creandoOperacion) return;
+    creandoOperacion = true;
     showLoading(true);
 
     try {
@@ -1394,6 +1562,21 @@ async function handleCreateOperation(e) {
             opPayload.etapa_actual_nombre = 'Por confirmar';
         }
 
+        try {
+            await verificarFpDisponible(fp);
+        } catch (err) {
+            if (err.fpExistente) {
+                const aviso = document.getElementById('newOpFpDuplicado');
+                const input = document.getElementById('newOpFp');
+                if (aviso) {
+                    aviso.textContent = 'Este consecutivo ya existe: ' + err.fpExistente.fp + '.';
+                    aviso.hidden = false;
+                }
+                if (input && typeof input.setAttribute === 'function') input.setAttribute('aria-invalid', 'true');
+            }
+            throw err;
+        }
+
         const { data: opData, error: opError } = await supabaseClient
             .from('operaciones')
             .insert(opPayload)
@@ -1438,6 +1621,7 @@ async function handleCreateOperation(e) {
         console.error("Error al crear operación:", err);
         showToast(err.message || "Error al crear operación.", "error");
     } finally {
+        creandoOperacion = false;
         showLoading(false);
     }
 }

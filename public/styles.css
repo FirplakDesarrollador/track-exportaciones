@@ -265,3 +265,26 @@ table:has(#historyTableBody) th {
 @media (min-width: 1440px) {
   .fp-etapa-control { min-width: 12.5rem; }
 }
+
+/* Consecutivo sugerido en Nueva operación */
+.fp-consecutivo-ayuda {
+    margin: 4px 0 0;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #64748b;
+}
+.fp-consecutivo-duplicado {
+    margin: 6px 0 0;
+    padding: 6px 8px;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    background: #fffbeb;
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: #92400e;
+}
+.fp-consecutivo-ayuda[hidden],
+.fp-consecutivo-duplicado[hidden] {
+    display: none;
+}
